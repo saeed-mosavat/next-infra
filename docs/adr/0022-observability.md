@@ -11,4 +11,4 @@ Offer an optional self-hosted Prometheus, Grafana OSS and OpenTelemetry profile 
 
 ## Data boundary
 
-Send no usage analytics or crash reports to maintainers by default. Export operational data only to destinations configured by the operator. Restrict diagnostic access, redact sensitive data before export and avoid unbounded metric labels such as raw URLs, keys, tags and user IDs. Monitoring failures must have bounded resource costs.
+Do not build a maintainer analytics or automatic crash reporting service. Use GitHub feedback, public package statistics where available and reports that operators explicitly choose to share after redaction. Export operational data only to destinations configured by the operator. Restrict diagnostic access, redact sensitive data before export and avoid unbounded metric labels such as raw URLs, keys, tags and user IDs. Monitoring failures must have bounded resource costs.

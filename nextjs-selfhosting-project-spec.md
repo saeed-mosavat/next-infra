@@ -6,6 +6,17 @@
 **Status:** Proposed requirements; no implementation or performance claims  
 **Audience:** Engineering teams, infrastructure operators, contributors, and Codex
 
+## Reading revision 0.1 after architecture review
+
+The original requirements and phase assignments below preserve the proposal. Follow the [accepted decisions](docs/adr/), [delivery order and issue mapping](docs/architecture/backlog.md) and [current validation gates](docs/architecture/validation.md) for implementation. Section 14 records the original questions. The following refinements apply without implying runtime support.
+
+| Original section | Accepted refinement |
+|---|---|
+| §§4–6, 12 | [ADR 0010](docs/adr/0010-hybrid-cache-storage.md) brings hybrid C13 to P0. [ADR 0011](docs/adr/0011-object-storage-portability.md) trials Garage first. Existing MinIO remains P1. [ADR 0015](docs/adr/0015-native-image-caching.md) moves shared image qualification to P0. C06 remains mandatory for production. |
+| §§7–8, 12 | [ADR 0001](docs/adr/0001-invalidation.md) limits confirmed invalidation to proven operations. [ADR 0002](docs/adr/0002-release-routing.md) advances D02 to P0. [ADR 0017](docs/adr/0017-deployment-safety.md) requires operator-initiated rollback after activation. [ADR 0018](docs/adr/0018-release-history.md) excludes revoked releases. |
+| §§9–11 | Use the [CI and cluster checks](docs/architecture/validation.md#ci-and-cluster-checks) and [operator workflows](docs/architecture/delivery.md#reusable-operator-workflows). Section 10.1 remains illustrative. |
+| §§13–15 | [ADR 0028](docs/adr/0028-toolkit-distribution.md) reserves 1.0 for P1. Apply the [trust and support checks](docs/architecture/validation.md#trust-and-support-checks) and revisit evidence-dependent choices at the planning checkpoints. |
+
 ## 1. Executive summary
 
 Build an open-source repository and reusable tooling that enable teams to deploy an existing Next.js application reliably on several self-managed servers, without relying on Vercel or any cloud provider's managed services. The repository should be both a runnable reference architecture and a set of independently adoptable components. A team should be able to clone the example, exercise failure scenarios locally, and then integrate its own application and infrastructure without adopting an entirely new platform.

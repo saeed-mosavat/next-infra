@@ -1,28 +1,78 @@
 # Delivery order
 
-See the [GitHub Issues map](https://github.com/saeed-mosavat/next-infra/issues?q=label%3Awayfinder%3Amap) for current status. IDs refer to the [matrix](validation.md). Each slice should include a reproducible script, observed results, limitations and updated operator instructions.
+[GitHub map #1](https://github.com/saeed-mosavat/next-infra/issues/1) tracks the work. The tables below reflect the native blocking links verified on 13 December 2026. Follow live GitHub dependencies when they change. Issue numbers are identifiers, not a required execution order.
 
-| Order | Depends on | Exit criteria |
-|---|---|---|
-| 01 · Framework probes | Next.js 16.x and Node.js 26 LTS (accepted) | Capture real handler calls, context fields, error propagation, cold seeds, image opt-in and two-build request traces. Publish the [four-way comparison](validation.md#cache-handler-comparison), including C10 and C12 counterexamples, before choosing an adapter. Record exact package licenses and pins. |
-| 02 · Local proof | 01, ADRs 0005, 0006, 0013 and 0015 | Maintain a reference Dockerfile and test the [application contract](application-contract.md) against the fixtures. Include structured logs, private diagnostics and cache counters under ADR 0022. One demo command starts three replicas per selected fixture, HAProxy, Valkey and counted origin. One test command runs native controls and shared tests C01–05, C07–09, local C12 and N01–02. Compare [native local and shared image modes](validation.md#native-image-caching) for P0. Demonstrate timed and on-demand invalidation and prove cross-process reuse. |
-| 02a · Local release routing | 01, ADRs 0002 and 0012 | Verify release-isolated fetch results, bidirectional invalidation and retirement cleanup across rollback. Run two distinct builds behind HAProxy in Compose. Pass D01–D03 for Pages, App and hybrid fixtures, including old tabs and rollback. Can proceed alongside 02. |
-| 02b · Hybrid cache storage | 02, ADRs 0010 and 0011 | Test [Garage first](object-storage.md), storage role isolation and the P0 external S3 path. Evaluate SeaweedFS if Garage falls short. Pass P0 C13 on Valkey alone and with S3, including outage recovery and automatic whole-entry placement by kind and serialized size. Document measured defaults and hard limits. Verify isolation, interrupted writes, cleanup and hybrid IMAGE round trips. Attempt Redis qualification with the same provider and report gaps. |
-| 03 · Cache Components | 02 | Run C06 on a dedicated fixture and publish hybrid probe results. Block production support on failing C06. |
-| 03a · Deployment workflow | 02, ADRs 0003 and 0020 | Implement doctor, status and releases with explicit unavailable metrics. Generate YAML interactively and validate equivalent handwritten YAML. Run the same local plan and deployment unattended. Pass W01–02 and local [W08–09](validation.md#configuration-and-secret-handling). |
-| 03b · Disposable lab automation | 02a, ADR 0007 | Accept existing inventory, configure test hosts with Ansible, evaluate OpenTofu and automate lab creation and teardown. Verify fault targets and cleanup after interrupted runs. |
-| 03c · Landing page and documentation site | Plan in parallel with 02–03b | Pass [W11](validation.md#documentation-and-discoverability) against the release candidate. Keep reference material and tested examples current with each feature. |
-| 04 · Functional release | 02a, 02b, 03a, 03b, 03c, ADRs 0002, 0016, 0017, 0018, 0019 and 0021 | Pass both [P0 ingress paths](validation.md#ingress-and-tls), DNS diagnostics and configurable request limits. Pass [application image acceptance](validation.md#application-image-acceptance) for P0. Verify [release history and restoration](validation.md#release-history-and-restoration) for retained and retired targets. Verify [fixed and CPU-based scaling, presets, spread and rollout capacity warnings](validation.md#scaling-and-rollout-capacity). Schema-validated Helm chart on an existing cluster, retained HTTP origin, immutable release manifests, D01–D03 on release-specific Kubernetes Services plus the rolling baseline. Verify existing application source stays unchanged in both repository layouts, JS/TS config, diagnostics, cleanup protection and portable CI scripts. Pass W03 and W05–11 including operator-triggered rollback and interruption recovery. Repeat D01–D03 across hosts in a disposable development lab. |
-| 05 · Production consistency | 03, ADR 0014, recovery objectives | Pass C10–12 within explicit boundaries, including lost tag history and delayed publication. Verify primary reads and bounded recovery after lost invalidations. Document failover, reconciliation, eviction, format upgrades, overload, stale incidents and cold recovery. |
-| 06 · Production rollout hardening | 04, 05 | Test optional public warming against concurrent invalidation. Pass D04–05 and repeat D01–03 during key rotation and failover. Exercise failed deployment and asset recovery runbooks. |
-| 07 · Provider qualification | 03, 05 | Complete P1 C13 including existing MinIO and any deferred Redis coverage, NGINX protocol parity and image regression tests. Publish pinned coverage, credential requirements, backup responsibilities, lifecycle and migration caveats. |
-| 07a · Fresh Linux servers | 04, ADRs 0004 and 0020 | Provision an isolated lab and verify repeat runs, mixed ownership and independent releases with W04. |
-| 08 · HA qualification | 06, 07, 07a | Verify the [optional monitoring profile](validation.md#observability-and-privacy) under ADR 0022. Automate N03 and O01 on three independent servers with an external load generator. Test cert-manager renewal, redundant entry points and HAProxy failover. Rehearse Sentinel promotion, persistent restore, node loss, capacity and incident diagnostics. Automate self-hosted registry provisioning and reproduce a release with a dedicated remote builder and mirrored dependencies. |
-| 09 · Expansion | 08, demonstrated demand | Evaluate automated DNS changes, external HAProxy provisioning, advanced proxy caching, direct OpenBao, Vault and SOPS integrations, Dockerfile generation, comprehensive automated image validation, automatic rollback, custom autoscaling metrics, automatic machine provisioning, optional imgproxy integration, immutable image reuse across releases, placement customization, GitOps, other schedulers, filesystems and adapters individually against existing gates. |
+Start implementation with [#2](https://github.com/saeed-mosavat/next-infra/issues/2). Documentation planning can proceed independently. Every implementation issue should include reproducible commands, observed evidence, limitations and matching operator guidance. Use the [validation matrix](validation.md#requirement-matrix) for required outcomes. All checks remain unrun.
+
+## Planning checkpoints
+
+- After framework probes, #17 reviews the observed contracts before #3 and #4 start.
+- After both local proofs, #22 checks the P0 breakdown against their results before cluster integration.
+- After P0, #25 checks production tasks and measured gaps before HA qualification. Revisit the deployment-wide origin budget in #9.
+
+At each checkpoint, reuse the existing tickets, split only where necessary and verify that new dependencies preserve an acyclic graph. A review must never wait for the work it gates.
+
+## P0 · Functional release (0.x)
+
+| Issue | Deliverable | Direct blockers | Key [ADRs](../adr/) |
+|---|---|---|---|
+| [#2](https://github.com/saeed-mosavat/next-infra/issues/2) | Framework probes | None | 0001, 0009, 0035 |
+| [#17](https://github.com/saeed-mosavat/next-infra/issues/17) | Revisit the local proof and routing plan after framework probes | #2 | 0001, 0002, 0005 |
+| [#3](https://github.com/saeed-mosavat/next-infra/issues/3) | Local proof | #2, #17 | 0005, 0006, 0013, 0015, 0019, 0022 |
+| [#4](https://github.com/saeed-mosavat/next-infra/issues/4) | Local release routing | #2, #17 | 0002 |
+| [#6](https://github.com/saeed-mosavat/next-infra/issues/6) | Deployment workflow | #3 | 0003, 0020, 0025, 0026, 0032 |
+| [#7](https://github.com/saeed-mosavat/next-infra/issues/7) | Disposable lab automation | #4 | 0007 |
+| [#15](https://github.com/saeed-mosavat/next-infra/issues/15) | Hybrid cache storage | #3 | 0010, 0011, 0015 |
+| [#16](https://github.com/saeed-mosavat/next-infra/issues/16) | Landing page and searchable documentation site | None | 0026 |
+| [#18](https://github.com/saeed-mosavat/next-infra/issues/18) | Verify cross-release cache lifecycle and image rollback | #3, #4 | 0002, 0012, 0015 |
+| [#19](https://github.com/saeed-mosavat/next-infra/issues/19) | Qualify hybrid storage on three independent hosts | #7, #15 | 0007, 0011, 0036 |
+| [#20](https://github.com/saeed-mosavat/next-infra/issues/20) | Build the landing page and searchable documentation site | #16 | 0026 |
+| [#21](https://github.com/saeed-mosavat/next-infra/issues/21) | Verify independent installation and release provenance | #3 | 0008, 0009, 0028, 0034, 0035 |
+| [#22](https://github.com/saeed-mosavat/next-infra/issues/22) | Revisit and split the functional release before integration | #3, #4 | 0017, 0028 |
+| [#26](https://github.com/saeed-mosavat/next-infra/issues/26) | Inventory dependencies and validate version overrides | #6, #21 | 0033, 0035 |
+| [#27](https://github.com/saeed-mosavat/next-infra/issues/27) | Install an existing cluster profile with scoped permissions | #6, #22 | 0004, 0024, 0030, 0031 |
+| [#28](https://github.com/saeed-mosavat/next-infra/issues/28) | Apply reviewed plans from a fresh CI runner | #27 | 0003, 0027, 0032, 0034 |
+| [#29](https://github.com/saeed-mosavat/next-infra/issues/29) | Activate and reconcile Kubernetes release routing | #18, #27 | 0002, 0017, 0021, 0027 |
+| [#30](https://github.com/saeed-mosavat/next-infra/issues/30) | Share, detach and clean up infrastructure safely | #15, #27 | 0003, 0004, 0020, 0023 |
+| [#31](https://github.com/saeed-mosavat/next-infra/issues/31) | Restore and revoke releases from durable history | #15, #29 | 0018, 0020, 0025, 0029 |
+| [#35](https://github.com/saeed-mosavat/next-infra/issues/35) | Migrate versioned configuration explicitly | #6 | 0026 |
+| [#40](https://github.com/saeed-mosavat/next-infra/issues/40) | Plan and enforce rollout capacity across releases | #18, #27 | 0016, 0017 |
+| [#8](https://github.com/saeed-mosavat/next-infra/issues/8) | Functional release | #4, #6, #7, #15, #16, #18, #19, #20, #21, #22, #26, #28, #30, #31, #35, #40 | 0019, 0028 |
+
+## P1 · Production release (1.0.0)
+
+Attempt #5 immediately after #3. A passing C06 is required for P1. Production consistency experiments can overlap P0. Official skills ship in P1 and remain optional for operators.
+
+| Issue | Deliverable | Direct blockers | Key [ADRs](../adr/) |
+|---|---|---|---|
+| [#5](https://github.com/saeed-mosavat/next-infra/issues/5) | Cache Components | #3 | 0001, 0005 |
+| [#9](https://github.com/saeed-mosavat/next-infra/issues/9) | Production consistency | #5, #7, #15, #18 | 0001, 0006, 0013, 0014 |
+| [#10](https://github.com/saeed-mosavat/next-infra/issues/10) | Production rollout hardening | #8, #9 | 0012, 0017, 0019 |
+| [#11](https://github.com/saeed-mosavat/next-infra/issues/11) | Provider qualification | #5, #9 | 0010, 0011, 0015, 0036 |
+| [#12](https://github.com/saeed-mosavat/next-infra/issues/12) | Fresh Linux servers | #8 | 0004, 0020, 0031 |
+| [#23](https://github.com/saeed-mosavat/next-infra/issues/23) | Verify Kubernetes isolation, upgrades and teardown | #8 | 0004, 0024, 0030 |
+| [#24](https://github.com/saeed-mosavat/next-infra/issues/24) | Qualify an existing RWX volume for immutable assets | #8 | 0025 |
+| [#25](https://github.com/saeed-mosavat/next-infra/issues/25) | Revisit and split HA qualification after the functional release | #8 | 0005, 0006, 0028 |
+| [#32](https://github.com/saeed-mosavat/next-infra/issues/32) | Mirror and verify a disconnected installation | #8, #26 | 0033 |
+| [#33](https://github.com/saeed-mosavat/next-infra/issues/33) | Verify signed toolkit artifacts and strict plan approvals | #8, #28 | 0034 |
+| [#34](https://github.com/saeed-mosavat/next-infra/issues/34) | Back up and restore toolkit state after cluster loss | #8, #25 | 0018, 0029 |
+| [#36](https://github.com/saeed-mosavat/next-infra/issues/36) | Qualify optional monitoring and incident alerts | #8, #25 | 0022 |
+| [#37](https://github.com/saeed-mosavat/next-infra/issues/37) | Recover redundant ingress and renew certificates | #12, #25 | 0017, 0021 |
+| [#38](https://github.com/saeed-mosavat/next-infra/issues/38) | Reproduce a release on fully self-hosted CI | #12, #25, #32 | 0019, 0028, 0031, 0033 |
+| [#39](https://github.com/saeed-mosavat/next-infra/issues/39) | Deliver optional operator skills from tested CLI workflows | #8, #35 | 0026, 0030 |
+| [#13](https://github.com/saeed-mosavat/next-infra/issues/13) | HA qualification | #10, #11, #12, #23, #24, #25, #33, #34, #36, #37, #38, #39 | 0007, 0014, 0028 |
+
+## P2 · Expansion
+
+Include preview automation, advanced DNS and proxy automation, custom placement and scaling, alternative secret integrations, build automation, imgproxy, GitOps, alternative schedulers and runtime filesystem adapters as demand warrants. Shared RWX assets belong to P1.
+
+| Issue | Deliverable | Direct blockers | Key [ADRs](../adr/) |
+|---|---|---|---|
+| [#14](https://github.com/saeed-mosavat/next-infra/issues/14) | Expansion | #13 | 0003, 0036 |
 
 ## Later task — Evaluate optional application utilities (Option C)
 
-Deferred until after the first functional release. Depends on 04 and measured gaps from C10, C11 or C12. No P0 task depends on this work.
+Deferred until after the first functional release. Depends on #8 and measured gaps from C10, C11 or C12. No P0 task depends on this work.
 
 1. Reproduce a case where configuration alone cannot prevent obsolete writes, confirm invalidation or bound duplicate work.
 2. Compare native behavior with a small opt-in utility for that operation. Test the surrounding page cache separately and measure changes to application code.
@@ -30,7 +80,7 @@ Deferred until after the first functional release. Depends on 04 and measured ga
 
 ## Qualification work
 
-* P0 integration and outage policy are settled. Verify native invalidation evidence and choose recovery mechanics and load limits through C12.
+* P0 integration and outage policy are settled. Verify native invalidation evidence and bounded regeneration through C12. During [P1 production consistency](https://github.com/saeed-mosavat/next-infra/issues/9), revisit deployment-wide origin budgets using measured C11 and C12 results. Record the decision at the [HA planning review](https://github.com/saeed-mosavat/next-infra/issues/25) or link the pending experiment if it is still running.
 * Standalone and Sentinel are settled. Test the [recovery defaults](delivery.md#operating-defaults) against declared recovery budgets.
 * P0 version-aware routing is settled. Verify signal precedence, HAProxy map updates and recovery behavior. Measure capacity at the accepted defaults.
 * Initial runtime scope is settled. Refresh exact patch pins at implementation and follow the CI cadence in the implementation baseline.

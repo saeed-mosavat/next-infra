@@ -8,9 +8,21 @@ Teams operate several copies of an application while users may still be interact
 The team's description of where an application should run, which services it needs and who provides them.
 _Avoid_: Installation answers
 
+**Deployment plan**:
+A proposed set of changes for one application and environment based on the deployment configuration and observed state. Its assumptions can expire before it is applied.
+_Avoid_: Deployment configuration
+
+**Preview environment**:
+A temporary, isolated deployment of an application for evaluating a proposed change.
+_Avoid_: Prerelease
+
 **External service**:
 A dependency the team supplies and manages independently of the toolkit, even when it runs alongside the application.
 _Avoid_: Remote service
+
+**Detachment**:
+Ending toolkit management of a service while preserving it as an external service.
+_Avoid_: Uninstall, deletion
 
 **Provisioning**:
 Preparing the infrastructure that will host an application and its dependencies.
@@ -47,6 +59,10 @@ _Avoid_: Old assets
 **Retired release**:
 A release that no longer accepts new requests for execution. Its immutable assets can remain available.
 _Avoid_: Deleted release
+
+**Revoked release**:
+A release an operator has permanently barred from serving requests and from rollback, even while its artifacts remain available.
+_Avoid_: Retired release
 
 **Cache warming**:
 Requesting selected public routes before a release starts serving new visits so its first visitors can reuse generated content.

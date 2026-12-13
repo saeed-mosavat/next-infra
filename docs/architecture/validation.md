@@ -60,7 +60,11 @@ Run both late-writer schedules from the local procedure. Record whether each han
 
 Cache a public price of $100 on A and confirm reuse on B. Disconnect Valkey without clearing it. Change the origin price to $80 and attempt immediate invalidation on B. Record the HTTP result separately from the commit evidence. Require an observable failure or unknown outcome if the commit cannot be confirmed. Under concurrent reads, check declared retry, wait and regeneration limits and verify no independent local fallback.
 
-Restore connectivity with the old entry intact. Verify automatic reconnection. No replica may serve $100 on a new eligible lookup. Confirm that A can publish $80 and B can reuse it. Repeat with only B disconnected to test whether a missed invalidation can be detected by peers. Record unsupported cases explicitly if native hooks cannot satisfy the policy.
+Restore connectivity with the old entry intact. Verify automatic reconnection. No replica may serve $100 on a new eligible lookup. Confirm that A can publish $80 and B can reuse it.
+
+**Partial disconnect.** Repeat with only B disconnected. Record what A can observe when B cannot commit, the stale reads and recovery interval, and the diagnostic outcome on B. Under [ADR 0006](../adr/0006-cache-outages.md), document undetectable edits as unsupported for strict freshness. Require the healthy post-commit guarantee separately.
+
+In P1, repeat C11 and C12 with active, retained and incoming replicas at different scales. Measure simultaneous origin calls and aggregate waits. Record what the toolkit can bound before deciding whether to introduce a deployment-wide origin budget.
 
 ### Sentinel promotion and recovery
 
@@ -118,6 +122,23 @@ Retire a release and advance the test clock to day eight with fewer than ten new
 
 Exercise the count and age limits independently with eleven releases and with a release older than 30 days. Protect live references. Declining confirmation or running unattended without explicit approval must leave the deployment untouched. Verify authorized `--yes` still enforces target checks. Never reverse application data changes.
 
+## Acceptance checks for release operations
+
+- **W03, W07** — Replace the CI runner mid-deployment. Recover from the recorded state and observed routes. Introduce a conflicting manual edit and require explicit resolution in CI. Repeat with HPA scaling and confirm it creates no false conflict.
+- **W07, N03** — Interrupt a routing update on one of two proxies. Prove the lagging proxy receives no traffic until synchronized. If isolation cannot be verified, require an incomplete result. Reject replay of an older revision.
+- **W02, W03** — Detach a managed service and reconnect it as external. Uninstall twice. Verify only application resources disappear and that a separate destruction plan refuses external or still-referenced dependencies.
+- **W01, W10, W11** — In P0 run documented noninteractive workflows from a clean environment without an agent. Check JSON against the published schema, compare success and failure codes, verify redaction on both output streams and require missing approvals to stop changes. In P1 repeat through skills and confirm identical permission boundaries.
+
+- **W03, W06, W07** — In a [CI-only environment](../adr/0003-deployment-workflow.md#deployment-authority), verify the pipeline can deploy and roll back. Verify a developer with read access can preview changes but cannot deploy or roll back through the CLI or directly through infrastructure APIs. Confirm an explicitly authorized operator can deploy in a separate environment without gaining access to the first.
+
+- **D02, D03, W07** — Stop the CLI and delay scheduled cleanup past routing expiry. Verify expired requests follow the recovery policy. Compare a read-only preview with the scheduled run. Interrupt maintenance and retry manually while reactivating a release. Verify live references and external resources survive. Check the default Kubernetes schedule and verify that selecting an external scheduler disables it.
+- **D03, W06** — Revoke a retained release. Verify routing stops immediately, the denial survives restart, confirmed rollback fails and history preserves the event. Compare with an eligible retired target. For an active release, test a validated replacement, a failed replacement and explicit emergency shutdown. Require an explicit choice, no automatic fallback and no reuse of a revoked identity.
+- **D03, W09** — Rotate an application secret externally between releases. Restore the original reference with the current value and verify no historical value is stored. Remove the reference and separately fail a smoke test. Both must prevent activation.
+- **D03, W03** — Run day-eight restoration using a persistent volume without S3 credentials, then S3 release storage with Valkey-only runtime caching. Confirm only the release tooling and asset origin use S3 in the latter case.
+- **W01, W08** — Compare a named profile with equivalent explicit settings. Override one storage role and verify unrelated roles and credentials stay unchanged. Compare wizard, handwritten and unattended plans.
+- **W03, W10** — Exercise an allowed installation exception with and without acknowledgement. Verify the preview and `doctor` report the check, reason and expiry and that production qualification fails. Advance past expiry and require revalidation. Verify temporary acknowledgements never carry over to CI. Attempt to bypass each mandatory safeguard and require rejection.
+- **W08, D03, C08** — Migrate older YAML and chart values, verify rollback using an older supported manifest and confirm an unknown cache envelope yields a measured miss. Compare migration preview with the applied diff. Verify a failed migration, a missing decision in CI and a routine deployment each leave source files untouched. In P1 compare agent-guided and direct CLI results on identical inputs. Publish migration instructions and the tested handler matrix.
+
 ## Application image acceptance
 
 In P0, build one release locally with the reference Dockerfile and another with a team-owned Dockerfile in CI. Deploy a prebuilt digest from an existing OCI registry without source access. Verify each release keeps its digest through scaling, restarts and rollback. Run the local demo without external registry credentials.
@@ -142,7 +163,7 @@ Verify diagnostic output for correct DNS, an unresolved name, an unreachable end
 
 ## Observability and privacy
 
-P0 must run with monitoring absent. Check structured application integration and deployment logs. Compare hit, miss and error counters against counted fixture traffic across two replicas. Trigger a cache outage and a failed activation. Verify doctor, status and releases show health and actionable diagnostics, distinguish unavailable metrics from zero, and suppress private test identifiers on public responses. Inspect captured outbound traffic for unsolicited analytics or crash reports.
+P0 must run with monitoring absent. Check structured application integration and deployment logs. Compare hit, miss and error counters against counted fixture traffic across two replicas. Trigger a cache outage and a failed activation. Verify doctor, status and releases show health and actionable diagnostics, distinguish unavailable metrics from zero, and suppress private test identifiers on public responses. Inspect outbound traffic with monitoring disabled and enabled. Require no automatic maintainer analytics or crash reports. Verify a redacted diagnostic report can be inspected locally before voluntary sharing.
 
 P1 O01 must exercise both an existing monitoring endpoint and the optional self-hosted profile. Import dashboards for application performance, cache behavior, regeneration and invalidation, Valkey, object storage, HAProxy, Kubernetes, release skew and image optimization. Compare dashboard values to fixture evidence. Trace a request and correlate redacted logs. Stop the collector and verify bounded queues and continued request handling.
 
@@ -156,49 +177,83 @@ Check internal links and anchors. Run quickstart steps and runnable examples aga
 
 ## Additional workflow tests
 
-These proposed tests supplement the original 22 gates.
+These workflow checks supplement the original 22 gates. The issue columns identify evidence owners across phases. See the [delivery order](backlog.md) for all blockers and the publication checks above for requirements beyond these IDs.
 
-| ID | Scenario | Pass condition |
-|---|---|---|
-| W01 | Wizard and handwritten configuration | Equivalent inputs yield equivalent plans against the same environment. CI can repeat the plan without prompts. Secrets stay out of generated files and output. |
-| W02 | Local installation | Detect missing prerequisites before changes. Apply a valid plan twice without duplicating resources. |
-| W03 | Existing cluster | Compare application source before and after onboarding. Only configuration, dependencies and deployment files may change. Deploy the same image from each repository layout. Confirm equivalent behavior and no changes to external services during release or rollback. |
-| W04 | Fresh servers | Provision the lab with one external dependency. Repeat provisioning without replacing healthy resources. Deploy and roll back the app without invoking server setup. |
-| W05 | P0 capacity and activation | Prove a shortfall blocks deployment with remedies. Override capacity only, then inject a missing asset, failed readiness check and failed custom smoke test in separate runs. Require no switch and no early retirement. Verify built-in checks work without custom endpoints. |
-| W06 | P0 operator rollback | Inject persistent 5xx responses after activation. Require visible failure with no automatic release switch. Request rollback, reject an invalid target, then verify D03 with a valid target. Check that application data is unchanged by rollback. |
-| W07 | P0 concurrent operations | Race two pipelines and a rollback for one app/environment. Require one writer. Interrupt before and after activation, reconcile observed traffic and prevent a stale worker from publishing. Verify an unrelated environment and another app can proceed. |
-| W08 | P0 configuration | Validate base-only and overridden settings. Preview the winning source for each override and verify the applied settings match the redacted preview. Missing required inputs stop the plan. |
-| W09 | P0 secret handling | Exercise supported sources, redaction on success and failure, repeat provisioning and explicit rotation. Preserve external credentials. |
-| W10 | P0 observability | Run [diagnostics and privacy tests](#observability-and-privacy) with no monitoring services. Verify counts, redaction and no unsolicited telemetry. |
-| W11 | P0 public documentation | Verify the landing page, five core sections, search, navigation, runnable examples and reference accuracy. |
+| ID | Scenario | Pass condition | Evidence issues |
+|---|---|---|---|
+| W01 | Wizard and handwritten configuration | Equivalent inputs yield equivalent plans against the same environment. CI can repeat the plan without prompts. Secrets stay out of generated files and output. | [#6](https://github.com/saeed-mosavat/next-infra/issues/6), [#28](https://github.com/saeed-mosavat/next-infra/issues/28) |
+| W02 | Local installation | Detect missing prerequisites before changes. Apply a valid plan twice without duplicating resources. | [#6](https://github.com/saeed-mosavat/next-infra/issues/6), [#30](https://github.com/saeed-mosavat/next-infra/issues/30) |
+| W03 | Existing cluster | Compare application source before and after onboarding. Only configuration, dependencies and deployment files may change. Deploy the same image from each repository layout. Confirm equivalent behavior and no changes to external services during release or rollback. | [#8](https://github.com/saeed-mosavat/next-infra/issues/8), [#27](https://github.com/saeed-mosavat/next-infra/issues/27), [#28](https://github.com/saeed-mosavat/next-infra/issues/28), [#30](https://github.com/saeed-mosavat/next-infra/issues/30), [#40](https://github.com/saeed-mosavat/next-infra/issues/40), [#23](https://github.com/saeed-mosavat/next-infra/issues/23) |
+| W04 | Fresh servers | Provision the lab with one external dependency. Repeat provisioning without replacing healthy resources. Deploy and roll back the app without invoking server setup. | [#12](https://github.com/saeed-mosavat/next-infra/issues/12) |
+| W05 | P0 capacity and activation | Prove a shortfall blocks deployment with remedies. Override capacity only, then inject a missing asset, failed readiness check and failed custom smoke test in separate runs. Require no switch and no early retirement. Verify built-in checks work without custom endpoints. | [#29](https://github.com/saeed-mosavat/next-infra/issues/29), [#40](https://github.com/saeed-mosavat/next-infra/issues/40) |
+| W06 | P0 operator rollback | Inject persistent 5xx responses after activation. Require visible failure with no automatic release switch. Request rollback, reject an invalid target, then verify D03 with a valid target. Check that application data is unchanged by rollback. | [#29](https://github.com/saeed-mosavat/next-infra/issues/29), [#31](https://github.com/saeed-mosavat/next-infra/issues/31) |
+| W07 | P0 concurrent operations | Race two pipelines and a rollback for one app/environment. Require one writer. Interrupt before and after activation, reconcile observed traffic and prevent a stale worker from publishing. Verify an unrelated environment and another app can proceed. | [#28](https://github.com/saeed-mosavat/next-infra/issues/28), [#29](https://github.com/saeed-mosavat/next-infra/issues/29), [#30](https://github.com/saeed-mosavat/next-infra/issues/30), [#37](https://github.com/saeed-mosavat/next-infra/issues/37) |
+| W08 | P0 configuration | Validate base-only and overridden settings. Preview the winning source for each override and verify the applied settings match the redacted preview. Missing required inputs stop the plan. | [#6](https://github.com/saeed-mosavat/next-infra/issues/6), [#28](https://github.com/saeed-mosavat/next-infra/issues/28), [#35](https://github.com/saeed-mosavat/next-infra/issues/35) |
+| W09 | P0 secret handling | Exercise supported sources, redaction on success and failure, repeat provisioning and explicit rotation. Preserve external credentials. | [#6](https://github.com/saeed-mosavat/next-infra/issues/6), [#27](https://github.com/saeed-mosavat/next-infra/issues/27), [#30](https://github.com/saeed-mosavat/next-infra/issues/30), [#31](https://github.com/saeed-mosavat/next-infra/issues/31), [#12](https://github.com/saeed-mosavat/next-infra/issues/12) |
+| W10 | P0 observability | Run [diagnostics and privacy tests](#observability-and-privacy) with no monitoring services. Verify counts, redaction and no maintainer telemetry. | [#3](https://github.com/saeed-mosavat/next-infra/issues/3), [#6](https://github.com/saeed-mosavat/next-infra/issues/6), [#8](https://github.com/saeed-mosavat/next-infra/issues/8), [#27](https://github.com/saeed-mosavat/next-infra/issues/27), [#36](https://github.com/saeed-mosavat/next-infra/issues/36) |
+| W11 | P0 public documentation | Verify the landing page, five core sections, search, navigation, runnable examples and reference accuracy. | [#16](https://github.com/saeed-mosavat/next-infra/issues/16), [#20](https://github.com/saeed-mosavat/next-infra/issues/20), [#8](https://github.com/saeed-mosavat/next-infra/issues/8) |
+
+## CI and cluster checks
+
+| Gate | Evidence |
+|---|---|
+| W01, W03 | Run equivalent GitHub Actions and GitLab CI workflows against the same fixture in isolated environments. Compare proposed changes and deployed digests with the portable shell workflow. Start from a clean runner using the pinned toolkit image. |
+| W03, W10 | Exercise selected kubeconfig contexts, in-cluster identity and an existing OIDC integration. Verify inspector previews cannot mutate resources, deployers cannot change shared infrastructure, and maintenance cannot clean another application. Check the administrator's ownership limits and redacted diagnostics for denied actions. |
+| W03, W05 | Exercise kind and existing K3s. Record tested versions and discovery results. Check missing or unavailable metrics, storage, ingress and network policy enforcement. Qualify dependency charts against [ADR 0031](../adr/0031-deployment-engine.md#dependency-charts) and document gaps. |
+| W05, W07–W10 | Save a plan, replace the runner and apply with an authorized identity. Independently change the target, configuration, digest, state revision, permissions and available capacity. Require incompatible changes to stop before mutation and leave the plan intact. Repeat with permitted HPA drift and compare the unattended path. Inspect saved artifacts for secret values. |
+| W04, N03, O01 | In P1 provision and qualify the K3s reference on independent hosts. Reproduce the release with the selected self-hosted open-source CI system and mirrored dependencies. |
+
+## Trust and support checks
+
+| Stage and owner | Acceptance evidence |
+|---|---|
+| P0 · #2, #21, #26 | Recheck upstream support, publish exact tested pins and verify staged image digests, registry integrity, checksums, provenance and SBOMs. Compare two profile inventories. Exercise tested, unqualified and prohibited version overrides. Confirm no automatic upgrade. |
+| P0 · #28 | Approve a digest separately from the immutable plan. Substitute the plan and its adjacent checksum together, omit approval and replay a stale plan. Require rejection before mutation. Verify fresh reviewed and direct unattended operations independently. |
+| P0 · #3, #6, #8 | Exercise W10 with diagnostics offline. Require no maintainer analytics or automatic uploads. Inspect a synthetic report for secret and payload leaks. |
+| P1 · #32, #38 | Mirror a profile, verify contents, then install and deploy with internet access disabled. Separately omit an artifact and corrupt another. Identify the missing or invalid dependency before changes. Include operator-supplied application dependencies in the rehearsal. |
+| P1 · #33 | Verify trusted signatures offline for staged toolkit artifacts and operator-signed application images and manifests. Test tampering, an unknown identity, optional and required enforcement and strict plan verification. A valid signature over an unapproved digest must fail. |
+| Each qualification · #11, #19, #21 | Record exact support status and removal policy. For a provider, document each [admission criterion](../adr/0036-provider-admission.md), exercise failure and restore and demonstrate an unrelated installation without that provider. Keep unsupported combinations out of production claims. |
+
+## Toolkit publication and recovery
+
+These checks supplement the existing gates. Use staged artifacts for qualification before approving publication.
+
+| Stage | Evidence required |
+|---|---|
+| P0 · 0.x adoption | Install the CLI and runtime packages in a clean external app. Pin the CLI in CI, pull the chart and toolkit images from a test OCI registry and check that all carry the same toolkit version. Record third-party pins separately. |
+| P0 · W03, W07 | Connect two independent applications to shared infrastructure. Deploy, roll back and remove a temporary environment for one. Verify the other application's routes, credentials, history and cache remain isolated. Repeat the single-file path. |
+| P0 · D03 | Export metadata for active, retired and revoked releases. Verify configuration references, artifact locations and revocation history are present and secret values are absent. |
+| P1 · W03, N03 | Upgrade the CLI and deploy an application without changing service versions. Preview a separate managed upgrade. Test missing backup, incompatible target, declined approval and a failed intermediate health check. Rehearse recovery and verify external services are untouched. |
+| P1 · D03, N03 | Create and verify a backup using an existing scheduler. Detect corruption. Preview and restore on an isolated replacement cluster with registry and secret prerequisites supplied separately. Verify history, assets, rollback eligibility, revocation and cold cache recovery against declared budgets. |
+| P1 · 1.0.0 | Require evidence for all mandatory P0 and P1 checks, including C06, C10–C13, D01–D05, N03, O01, security qualification without exceptions, the upgrade and restore drills above and clean runs of the published installation and deployment guides. Withhold approval if evidence is missing. |
 
 ## Requirement matrix
 
 P0 = functional release. P1 = production release. The phase column is the required gate, even where an earlier experiment is recommended.
 
-| ID | Spec §§ | Phase | Test and pass condition |
-|---|---|---|---|
-| C01 | 6–7 | P0 | A→B Pages HTML and client JSON agree with one runtime generation. Repeat after timed expiry and across valid fallback modes. |
-| C02 | 6–7 | P0 | res.revalidate on B updates the correct A path and JSON. Check rewritten paths and failure receipts separately. |
-| C03 | 6,9 | P0 | Alternate two identities and anonymous requests through SSR, preview and API routes. No private markers in another response or shared entry. |
-| C04 | 6–7 | P0 | Isolate App route, route handler and fetch reuse with separate counters. Dynamic and no-store reads remain dynamic. |
-| C05 | 6–7 | P0 | Exercise path, tag max, expire zero and Server Action updateTag separately. Check affected and untouched entries and same-action read after write. |
-| C06 | 6–7 | P1, target P0 | Default and remote replay identical streams to two readers. Cover pending rejection, soft tags, cacheLife, dynamic holes, private exclusion and a separate hybrid build probe. |
-| C07 | 6 | P0 | Repeat Pages and App assertions within a single hybrid build. Exercise basePath, locales where supported, redirects, rewrites, dynamic routes, 404/500, history and prefetch. |
-| C08 | 7 | P0 | Round-trip every observed kind and metadata. Truncation, oversized payload, unknown schema and malformed bytes cause bounded misses. |
-| C09 | 7–8 | P0 | New C reuses current data. Old build seed cannot overwrite it. Check empty primary and seeded paths independently. |
-| C10 | 7 | P1, probe first | Run both late-writer schedules above, old-release edits, lost notifications, tag-index interleaving and metadata eviction. Publish exact unsupported boundaries. |
-| C11 | 7 | P1 | Burst one hot key, kill owner and delay old commit. Check declared generation and wait ceilings, fencing and owner-only release. |
-| C12 | 7,9 | P0/P1 | Disconnect, delay and restore primary. Assert finite waits and origin load, no claimed invalidation without a verified commit, no liveness restart storm. Repeat across Sentinel promotion and snapshot restore in P1. |
-| C13 | 5,7 | P0/P1 | P0 requires Valkey-only and hybrid modes, object outage recovery and shared-service isolation. Redis is conditional. P1 extends coverage to existing MinIO and remaining Redis qualification. |
-| D01 | 8 | P0 | Roll two digests under load. Capture Pages JSON, Flight and chunk signals. Zero missing retained assets, reload loops or unexpected 5xx in the bounded normal workload. |
-| D02 | 8–9 | P0 (ADR 0002) | Two tabs, conflicting and absent hints, expired releases, JS-disabled forms and hydrated actions. Verify intended release or explicit recovery and exactly zero unintended side effects. |
-| D03 | 8 | P0/P1 | On operator request, roll back matching image, configuration and assets. Recheck invalidations made while newer release was active. |
-| D04 | 8–9 | P1 | Terminate during slow stream and after work. Check admission stops and completion within grace. Record over-budget behavior. |
-| D05 | 8 | P1 | Warm allowlisted public routes under a load cap while invalidating. No private or stale writes. |
-| N01 | 6,9 | P0 | Compare direct and proxy HTTP/1.1 and configured HTTP/2. First shell arrives before barrier release. Check cookies, redirects, origins, JSON, RSC and image MIME. |
-| N02 | 6,9 | P0 | Vary users, Host, forwarding headers, Accept, image width/quality, ETag and release bytes. Zero leakage or incorrect variants. Reject unauthorized admin and remote image requests. |
-| N03 | 4,9,11 | P1 | Perform lab faults and restore above. Check quorum, external availability, recovery and loss budgets. |
-| O01 | 11 | P1 | Repeat cold and warm runs with identical hardware, workload, concurrency and dataset for native, shared and coordinated modes. Publish percentiles, throughput, errors, invalidation lag, render counts, memory, CPU and blob costs. Verify dashboard and redaction. |
+| ID | Spec §§ | Phase | Test and pass condition | Evidence issues |
+|---|---|---|---|---|
+| C01 | 6–7 | P0 | A→B Pages HTML and client JSON agree with one runtime generation. Repeat after timed expiry and across valid fallback modes. | [#3](https://github.com/saeed-mosavat/next-infra/issues/3) |
+| C02 | 6–7 | P0 | res.revalidate on B updates the correct A path and JSON. Check rewritten paths and failure receipts separately. | [#3](https://github.com/saeed-mosavat/next-infra/issues/3) |
+| C03 | 6,9 | P0 | Alternate two identities and anonymous requests through SSR, preview and API routes. No private markers in another response or shared entry. | [#3](https://github.com/saeed-mosavat/next-infra/issues/3) |
+| C04 | 6–7 | P0 | Isolate App route, route handler and fetch reuse with separate counters. Dynamic and no-store reads remain dynamic. | [#3](https://github.com/saeed-mosavat/next-infra/issues/3) |
+| C05 | 6–7 | P0 | Exercise path, tag max, expire zero and Server Action updateTag separately. Check affected and untouched entries and same-action read after write. | [#3](https://github.com/saeed-mosavat/next-infra/issues/3) |
+| C06 | 6–7 | P1, target P0 | Default and remote replay identical streams to two readers. Cover pending rejection, soft tags, cacheLife, dynamic holes, private exclusion and a separate hybrid build probe. | [#5](https://github.com/saeed-mosavat/next-infra/issues/5) |
+| C07 | 6 | P0 | Repeat Pages and App assertions within a single hybrid build. Exercise basePath, locales where supported, redirects, rewrites, dynamic routes, 404/500, history and prefetch. | [#3](https://github.com/saeed-mosavat/next-infra/issues/3) |
+| C08 | 7 | P0 | Round-trip every observed kind and metadata. Truncation, oversized payload, unknown schema and malformed bytes cause bounded misses. | [#3](https://github.com/saeed-mosavat/next-infra/issues/3), [#35](https://github.com/saeed-mosavat/next-infra/issues/35) |
+| C09 | 7–8 | P0 | New C reuses current data. Old build seed cannot overwrite it. Check empty primary and seeded paths independently. | [#3](https://github.com/saeed-mosavat/next-infra/issues/3), [#40](https://github.com/saeed-mosavat/next-infra/issues/40) |
+| C10 | 7 | P1, probe first | Run both late-writer schedules above, old-release edits, lost notifications, tag-index interleaving and metadata eviction. Publish exact unsupported boundaries. | [#2](https://github.com/saeed-mosavat/next-infra/issues/2), [#9](https://github.com/saeed-mosavat/next-infra/issues/9) |
+| C11 | 7 | P1 | Burst one hot key, kill owner and delay old commit. Check declared generation and wait ceilings, fencing and owner-only release. | [#9](https://github.com/saeed-mosavat/next-infra/issues/9) |
+| C12 | 7,9 | P0/P1 | Disconnect, delay and restore primary. Assert finite waits and origin load, no claimed invalidation without a verified commit, no liveness restart storm. Repeat across Sentinel promotion and snapshot restore in P1. | [#2](https://github.com/saeed-mosavat/next-infra/issues/2), [#3](https://github.com/saeed-mosavat/next-infra/issues/3), [#9](https://github.com/saeed-mosavat/next-infra/issues/9), [#13](https://github.com/saeed-mosavat/next-infra/issues/13) |
+| C13 | 5,7 | P0/P1 | P0 requires Valkey-only and hybrid modes, object outage recovery and shared-service isolation. Redis is conditional. P1 extends coverage to existing MinIO and remaining Redis qualification. | [#15](https://github.com/saeed-mosavat/next-infra/issues/15), [#19](https://github.com/saeed-mosavat/next-infra/issues/19), [#11](https://github.com/saeed-mosavat/next-infra/issues/11) |
+| D01 | 8 | P0 | Roll two digests under load. Capture Pages JSON, Flight and chunk signals. Zero missing retained assets, reload loops or unexpected 5xx in the bounded normal workload. | [#4](https://github.com/saeed-mosavat/next-infra/issues/4), [#29](https://github.com/saeed-mosavat/next-infra/issues/29), [#10](https://github.com/saeed-mosavat/next-infra/issues/10) |
+| D02 | 8–9 | P0 (ADR 0002) | Two tabs, conflicting and absent hints, expired releases, JS-disabled forms and hydrated actions. Verify intended release or explicit recovery and exactly zero unintended side effects. | [#4](https://github.com/saeed-mosavat/next-infra/issues/4), [#29](https://github.com/saeed-mosavat/next-infra/issues/29), [#31](https://github.com/saeed-mosavat/next-infra/issues/31) |
+| D03 | 8 | P0/P1 | On operator request, roll back matching image, configuration and assets. Recheck invalidations made while newer release was active. | [#4](https://github.com/saeed-mosavat/next-infra/issues/4), [#18](https://github.com/saeed-mosavat/next-infra/issues/18), [#29](https://github.com/saeed-mosavat/next-infra/issues/29), [#31](https://github.com/saeed-mosavat/next-infra/issues/31), [#10](https://github.com/saeed-mosavat/next-infra/issues/10), [#24](https://github.com/saeed-mosavat/next-infra/issues/24), [#34](https://github.com/saeed-mosavat/next-infra/issues/34) |
+| D04 | 8–9 | P1 | Terminate during slow stream and after work. Check admission stops and completion within grace. Record over-budget behavior. | [#10](https://github.com/saeed-mosavat/next-infra/issues/10) |
+| D05 | 8 | P1 | Warm allowlisted public routes under a load cap while invalidating. No private or stale writes. | [#10](https://github.com/saeed-mosavat/next-infra/issues/10) |
+| N01 | 6,9 | P0 | Compare direct and proxy HTTP/1.1 and configured HTTP/2. First shell arrives before barrier release. Check cookies, redirects, origins, JSON, RSC and image MIME. | [#3](https://github.com/saeed-mosavat/next-infra/issues/3), [#29](https://github.com/saeed-mosavat/next-infra/issues/29), [#11](https://github.com/saeed-mosavat/next-infra/issues/11) |
+| N02 | 6,9 | P0 | Vary users, Host, forwarding headers, Accept, image width/quality, ETag and release bytes. Zero leakage or incorrect variants. Reject unauthorized admin and remote image requests. | [#3](https://github.com/saeed-mosavat/next-infra/issues/3), [#29](https://github.com/saeed-mosavat/next-infra/issues/29), [#11](https://github.com/saeed-mosavat/next-infra/issues/11) |
+| N03 | 4,9,11 | P1 | Perform lab faults and restore above. Check quorum, external availability, recovery and loss budgets. | [#13](https://github.com/saeed-mosavat/next-infra/issues/13), [#23](https://github.com/saeed-mosavat/next-infra/issues/23), [#34](https://github.com/saeed-mosavat/next-infra/issues/34), [#37](https://github.com/saeed-mosavat/next-infra/issues/37), [#38](https://github.com/saeed-mosavat/next-infra/issues/38) |
+| O01 | 11 | P1 | Repeat cold and warm runs with identical hardware, workload, concurrency and dataset for native, shared and coordinated modes. Publish percentiles, throughput, errors, invalidation lag, render counts, memory, CPU and blob costs. Verify dashboard and redaction. | [#13](https://github.com/saeed-mosavat/next-infra/issues/13), [#36](https://github.com/saeed-mosavat/next-infra/issues/36) |
 
 For §§2, 5, 10 and 13 qualify clean install, existing app adoption, upgrade, teardown, offline mirror and runbooks alongside these gates. Check licenses, provenance, image scans, secrets and least privilege before promotion. Report actual versions, topology, test duration, retries and raw redacted results. Run full reference coverage, then change one provider at a time for NGINX, Redis, S3 and existing MinIO. Mark untested combinations Planned.

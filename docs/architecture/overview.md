@@ -48,7 +48,7 @@ Use the [TypeScript monorepo](../adr/0009-monorepo.md) with pnpm workspaces for 
                  ↓                ↓
           retained assets     private Valkey primary
 
-Build once per fixture per release. Publish a manifest binding revision, deployment ID, build ID, image digest, config references, schema and asset checksums. Verify assets before admitting traffic. Separate build-time public values from runtime secrets. Protect the image and use build secrets for action keys. Keep matching replicas on the same key. Retire vulnerable builds even inside retention. Test key rotation and rollback with compatible application schemas.
+Build once per fixture per release. Publish a manifest binding revision, deployment ID, build ID, image digest, config references, schema and asset checksums. Verify assets before admitting traffic. Separate build-time public values from runtime secrets. Protect the image and use build secrets for action keys. Keep matching replicas on the same key. Revoke unsafe releases even inside retention under [ADR 0018](../adr/0018-release-history.md#revocation-takes-precedence-over-retention). Test key rotation and rollback with compatible application schemas.
 
 ## Evidence and risk register
 
@@ -93,7 +93,7 @@ Before activation, a failed check leaves the current release serving traffic. Af
 
 [ADR 0018](../adr/0018-release-history.md) separates three configurable lifetimes. Previous releases accept requests for up to one hour with at most two retained. Immutable assets remain publicly served for seven days by default. Preserve rollback artifacts for the last ten releases for up to 30 days. Protect anything still needed by live releases. History can show an ineligible target after its artifacts expire.
 
-The CLI combines orchestrator metadata with durable manifests stored independently of Valkey and the operator workstation. Preview the current and target releases, eligibility and application compatibility checks. Require confirmation or authorized `--yes`. Restore retained capacity or recreate retired replicas from immutable artifacts, verify assets and run the same readiness and smoke checks before switching. Preserve the active release on failure.
+The CLI combines orchestrator metadata with durable manifests stored independently of Valkey and the operator workstation. Preview the current and target releases, eligibility, required references and application-supplied checks. Application teams assess database compatibility. Require confirmation or authorized `--yes`. Restore retained capacity or recreate retired replicas from immutable artifacts, verify assets and run the same readiness and smoke checks before switching. Preserve the active release on failure.
 
 ## Application scaling
 

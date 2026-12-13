@@ -28,6 +28,10 @@ _Avoid_: Independent server
 The point at which a release becomes the default destination for new visits.
 _Avoid_: Startup
 
+**Rollback eligibility**:
+Whether a release can be restored with its required artifacts and compatible dependencies. A retired release can remain eligible.
+_Avoid_: Retention status
+
 **Rollback**:
 Restoring a previous release as the default destination for new visits. It leaves application data changes in place.
 _Avoid_: Database restore

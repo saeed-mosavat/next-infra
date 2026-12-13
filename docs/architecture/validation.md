@@ -110,6 +110,14 @@ Record last good response, detection, first sustained recovery, lost acknowledge
 
 After success, failure or interruption, collect redacted evidence and reverse injected faults. Automatically tear down disposable resources owned by the run, preserve existing infrastructure and verify that no billable lab resources remain. Report any leftovers with their owner and cleanup instructions.
 
+## Release history and restoration
+
+Extend D03 in P0. Read history from a clean CLI host after clearing the isolated test cache and restarting application pods. Verify identifiers, timestamps, state, references and eligibility against the orchestrator and persistent manifests. Roll back to a scaled-down retained target and verify restored capacity before traffic switches.
+
+Retire a release and advance the test clock to day eight with fewer than ten newer releases. Remove its served assets and runtime cache. Restore matching assets from the rollback artifacts, verify checksums and recreate the original image by digest. Check navigation and fresh data after the switch. Repeat with missing artifacts, invalid configuration and incompatible dependencies. Require a clear eligibility failure and unchanged routing.
+
+Exercise the count and age limits independently with eleven releases and with a release older than 30 days. Protect live references. Declining confirmation or running unattended without explicit approval must leave the deployment untouched. Verify authorized `--yes` still enforces target checks. Never reverse application data changes.
+
 ## Additional workflow tests
 
 These proposed tests supplement the original 22 gates.

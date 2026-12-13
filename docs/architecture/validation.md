@@ -1,0 +1,84 @@
+# Validation and traceability
+
+All rows are unrun. The commands below describe a future harness. On 13 December 2026 this workspace contained no app or manifests. Local Node was 22.23.2, Compose 5.5.1 was installed, the Docker daemon was unreachable, Helm was absent from PATH and kubectl had no current context.
+
+## Local procedure
+
+1. Check node --version, docker version and docker compose version. Pin the toolchain. Build each fixture once with next build and standalone output. Copy public and .next/static or verify published assets. Boot a clean Compose project per run using docker compose up -d --wait with the future project file. Keep direct A/B/C ports on loopback or inside the test network. Route browsers through HAProxy.
+2. Assign an unpredictable run namespace. Record release, replica, source revision, origin invocation number and separate render count in test-only evidence. Disable unrelated prefetch during count assertions. Count build-time calls separately. Use the same image and data with native caching as a control. If B also hits locally on the control, choose a fresh runtime path.
+3. Request an unseen path on A, await the observable cache commit, then request on B with a fresh client. Require distinct replica IDs, matching payload and no extra render or upstream call for the corresponding cache family. For fetch-only reuse, force a new outer render. Reverse A and B. Repeat after adding C.
+4. Advance origin revision without clearing the cache. Invoke the router-specific operation on B. Record dispatch, commit, HTTP completion and first eligible A lookup independently. For immediate expiry require the new revision. For stale-while-revalidate allow stale under the profile and require convergence by a predeclared deadline. Use barriers and bounded polling, never fixed sleeps.
+5. Freeze A after reading revision 1. Publish revision 2 and invalidate via B. Resume A once successfully and once with a render error. Probe C, then restart it with an old build seed. A single obsolete fresh read fails the strong contract. Repeat with missed notifications and the backend write interrupted. Preserve redacted events and a minimized reproduction.
+6. Run browser and proxy cases below. Tear down only the isolated run. Collect traces before cleanup. Never flush a shared backend.
+
+### D01–D03 browser continuity in P0
+
+Run against Compose and an existing Kubernetes cluster. Open release A in one tab, prefetch a route, activate B and open a second tab in the same browser context. Use distinct build markers and per-release mutation counters. Require new visits to reach B and requests with supported A signals to reach A. A reload onto B cannot count as successful A routing. Verify Pages JSON, App navigation, prefetch, chunks and hydrated actions. Repeat after reversing the switch with B tabs open.
+
+Exercise missing, unknown, conflicting and expired identifiers, including a JavaScript-disabled form. Record the selected backend and side effects under the agreed recovery policy. Simulate a lost POST response and verify no proxy replay. Check invalidation from the retained release against the active release. Activate A → B → C → D within one hour. Assert D is active, B and C remain routable and A is retired despite its age. Verify A assets remain available through their independent retention window. Separately test the one-hour boundary without count pressure using a controlled clock or shortened test settings. Never delete assets still referenced by live releases.
+
+Scale the retained pools independently under load. Check that active capacity stays unchanged. Interrupt a map update and restart HAProxy. Verify the last valid routing state can be restored without misrouting requests. For expired tabs, require bounded navigation recovery and explicit action failure without replay. Check unsaved form behavior and document potential loss. Also run the original rolling baseline separately.
+
+### C12 recovery experiment
+
+Cache a public price of $100 on A and confirm reuse on B. Disconnect Valkey without clearing it. Change the origin price to $80 and attempt immediate invalidation on B. Record the HTTP result separately from the commit evidence. Require an observable failure or unknown outcome if the commit cannot be confirmed. Under concurrent reads, check declared retry, wait and regeneration limits and verify no independent local fallback.
+
+Restore connectivity with the old entry intact. Verify automatic reconnection. No replica may serve $100 on a new eligible lookup. Confirm that A can publish $80 and B can reuse it. Repeat with only B disconnected to test whether a missed invalidation can be detected by peers. Record unsupported cases explicitly if native hooks cannot satisfy the policy.
+
+## Real infrastructure procedure
+
+Use local Kubernetes for chart and routing checks before allocating servers. At the functional release milestone, repeat D01–D03 and W03 on a disposable multi-host development cluster. At HA qualification, run N03 and O01 with an external load generator. These runs can use separate sessions on the same lab design.
+
+Accept an existing inventory or provision temporary VPS instances. Configure hosts with Ansible. Evaluate OpenTofu for the optional creation step. Record the run ID, owned resources, expected cost and teardown deadline. Fault automation must refuse targets outside an explicitly designated test environment. Test this refusal before injecting faults.
+
+Start with an existing cluster. Verify context and namespace, RBAC, network policy enforcement and storage ownership. Render and validate Helm values, dry-run server-side, then deploy immutable digests. Verify actual placement with kubectl get pods -o wide and endpoints, not replica counts alone. Local kind results cannot establish physical host redundancy.
+
+For HA use three independent hosts with [three K3s servers and embedded etcd](https://docs.k3s.io/datastore/ha-embedded) or equivalent quorum, three distributed app replicas, two ingress instances behind a redundant entry point, an HA asset origin and a separate load generator. Candidate cache topology has one primary, two replicas and three Sentinel voters spread across hosts. Check spare capacity, persistent storage domains, backups and restoration on an isolated target before faults.
+
+Run a continuous external TLS workload with old and new browser sessions, counted mutations and streamed responses. Establish a no-fault baseline. Roll v1 → v2 → v1 while recording endpoints, image digests, asset hashes, drain events and mutation receipts. Then isolate one fault at a time in the lab. Automate replica termination, node drain, sudden host loss, proxy restart during a release switch, cache disconnection, primary loss, network latency, packet loss, replica partition and storage interruption. Interrupt a deployment before activation and verify the previous release remains usable. Repeat rapid releases, old-tab actions and rollback under load. Restore quorum and baseline between experiments. A voluntary drain cannot establish sudden-loss behavior.
+
+Record last good response, detection, first sustained recovery, lost acknowledged operations, stale reads and origin load. Compare against agreed recovery time and data-loss budgets. If invalidation history is uncertain, block strict traffic until reconciliation or a verified clean namespace. Restore manifests, credentials and assets separately from disposable cache. Stop on isolation failure, unexpected mutation or loss of safe quorum. Never inject faults into a live user cluster.
+
+After success, failure or interruption, collect redacted evidence and reverse injected faults. Automatically tear down disposable resources owned by the run, preserve existing infrastructure and verify that no billable lab resources remain. Report any leftovers with their owner and cleanup instructions.
+
+## Additional workflow tests from Q1
+
+These proposed tests supplement the original 22 gates.
+
+| ID | Scenario | Pass condition |
+|---|---|---|
+| W01 | Wizard and handwritten configuration | Equivalent inputs yield equivalent plans against the same environment. CI can repeat the plan without prompts. Secrets stay out of generated files and output. |
+| W02 | Local installation | Detect missing prerequisites before changes. Apply a valid plan twice without duplicating resources. |
+| W03 | Existing cluster | Compare application source before and after onboarding. Only configuration, dependencies and deployment files may change. Deploy the same image from each repository layout. Confirm equivalent behavior and no changes to external services during release or rollback. |
+| W04 | Fresh servers | Provision the lab with one external dependency. Repeat provisioning without replacing healthy resources. Deploy and roll back the app without invoking server setup. |
+
+## Requirement matrix
+
+P0 = functional release. P1 = production release. The phase column is the required gate, even where an earlier experiment is recommended.
+
+| ID | Spec §§ | Phase | Test and pass condition |
+|---|---|---|---|
+| C01 | 6–7 | P0 | A→B Pages HTML and client JSON agree with one runtime generation. Repeat after timed expiry and across valid fallback modes. |
+| C02 | 6–7 | P0 | res.revalidate on B updates the correct A path and JSON. Check rewritten paths and failure receipts separately. |
+| C03 | 6,9 | P0 | Alternate two identities and anonymous requests through SSR, preview and API routes. No private markers in another response or shared entry. |
+| C04 | 6–7 | P0 | Isolate App route, route handler and fetch reuse with separate counters. Dynamic and no-store reads remain dynamic. |
+| C05 | 6–7 | P0 | Exercise path, tag max, expire zero and Server Action updateTag separately. Check affected and untouched entries and same-action read after write. |
+| C06 | 6–7 | P1, target P0 | Default and remote replay identical streams to two readers. Cover pending rejection, soft tags, cacheLife, dynamic holes, private exclusion and a separate hybrid build probe. |
+| C07 | 6 | P0 | Repeat Pages and App assertions within a single hybrid build. Exercise basePath, locales where supported, redirects, rewrites, dynamic routes, 404/500, history and prefetch. |
+| C08 | 7 | P0 | Round-trip every observed kind and metadata. Truncation, oversized payload, unknown schema and malformed bytes cause bounded misses. |
+| C09 | 7–8 | P0 | New C reuses current data. Old build seed cannot overwrite it. Check empty primary and seeded paths independently. |
+| C10 | 7 | P1, probe first | Run both late-writer schedules above, old-release edits, lost notifications, tag-index interleaving and metadata eviction. Publish exact unsupported boundaries. |
+| C11 | 7 | P1 | Burst one hot key, kill owner and delay old commit. Check declared generation and wait ceilings, fencing and owner-only release. |
+| C12 | 7,9 | P0/P1 | Disconnect, delay and restore primary. Assert finite waits and origin load, no claimed invalidation without a verified commit, no liveness restart storm. Repeat across promotion in P1. |
+| C13 | 5,7 | P1 | Same operations on pinned Redis and Valkey. On both S3 targets interrupt upload and pointer commit, corrupt or remove blobs, overlap readers with cleanup. |
+| D01 | 8 | P0 | Roll two digests under load. Capture Pages JSON, Flight and chunk signals. Zero missing retained assets, reload loops or unexpected 5xx in the bounded normal workload. |
+| D02 | 8–9 | P0 (ADR 0002) | Two tabs, conflicting and absent hints, expired releases, JS-disabled forms and hydrated actions. Verify intended release or explicit recovery and exactly zero unintended side effects. |
+| D03 | 8 | P0/P1 | Roll back matching image, configuration and assets. Recheck invalidations made while newer release was active. |
+| D04 | 8–9 | P1 | Terminate during slow stream and after work. Check admission stops and completion within grace. Record over-budget behavior. |
+| D05 | 8 | P1 | Warm allowlisted public routes under a load cap while invalidating. No private or stale writes. |
+| N01 | 6,9 | P0 | Compare direct and proxy HTTP/1.1 and configured HTTP/2. First shell arrives before barrier release. Check cookies, redirects, origins, JSON, RSC and image MIME. |
+| N02 | 6,9 | P0 | Vary users, Host, forwarding headers, Accept, image width/quality, ETag and release bytes. Zero leakage or incorrect variants. Reject unauthorized admin and remote image requests. |
+| N03 | 4,9,11 | P1 | Perform lab faults and restore above. Check quorum, external availability, recovery and loss budgets. |
+| O01 | 11 | P1 | Repeat cold and warm runs with identical hardware, workload, concurrency and dataset for native, shared and coordinated modes. Publish percentiles, throughput, errors, invalidation lag, render counts, memory, CPU and blob costs. Verify dashboard and redaction. |
+
+For §§2, 5, 10 and 13 qualify clean install, existing app adoption, upgrade, teardown, offline mirror and runbooks alongside these gates. Check licenses, provenance, image scans, secrets and least privilege before promotion. Report actual versions, topology, test duration, retries and raw redacted results. Run full reference coverage, then change one provider at a time for NGINX, Redis, S3 and existing MinIO. Mark untested combinations Planned.

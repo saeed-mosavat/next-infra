@@ -1,0 +1,38 @@
+# Proposed delivery order
+
+See the [GitHub Issues map](https://github.com/saeed-mosavat/next-infra/issues?q=label%3Awayfinder%3Amap) for current status. IDs refer to the [matrix](validation.md). Each slice should include a reproducible script, observed results, limitations and updated operator instructions.
+
+| Order | Depends on | Exit criteria |
+|---|---|---|
+| 01 · Framework probes | Next.js 16.x and Node.js 26 LTS (accepted) | Capture real handler calls, context fields, error propagation, cold seeds, image opt-in and two-build request traces. Run C10 and C12 counterexamples before choosing an adapter. Record exact package licenses and pins. |
+| 02 · Local proof | 01, ADRs 0005 and 0006 | One demo command starts three replicas per selected fixture, HAProxy, Valkey and counted origin. One test command runs native controls and shared tests C01–05, C07–09, local C12 and N01–02. Demonstrate timed and on-demand invalidation and prove cross-process reuse. |
+| 02a · Local release routing | 01, ADR 0002 | Run two distinct builds behind HAProxy in Compose. Pass D01–D03 for Pages, App and hybrid fixtures, including old tabs and rollback. Can proceed alongside 02. |
+| 03 · Cache Components | 02 | Run C06 on a dedicated fixture and publish hybrid probe results. Block production support on failing C06. |
+| 03a · Deployment workflow | 02, ADR 0003 | Generate YAML interactively and validate equivalent handwritten YAML. Run the same local plan and deployment unattended. Pass W01–02. |
+| 03b · Disposable lab automation | 02a, ADR 0007 | Accept existing inventory, configure test hosts with Ansible, evaluate OpenTofu and automate lab creation and teardown. Verify fault targets and cleanup after interrupted runs. |
+| 04 · Functional release | 02a, 03a, 03b, ADR 0002 | Schema-validated Helm chart on an existing cluster, retained HTTP origin, immutable release manifests, D01–D03 on release-specific Kubernetes Services plus the rolling baseline. Verify existing application source stays unchanged in both repository layouts, JS/TS config, diagnostics, cleanup protection and portable CI scripts. Pass W03 and repeat D01–D03 across hosts in a disposable development lab. |
+| 05 · Production consistency | 03, recovery objectives | Pass C10–12 within explicit boundaries. Document failover, reconciliation, eviction, format upgrades, overload, stale incidents and cold recovery. |
+| 06 · Production rollout hardening | 04, 05 | Pass D04–05 and repeat D01–03 during key rotation and failover. Exercise failed deployment and asset recovery runbooks. |
+| 07 · Provider qualification | 03, 05 | C13, NGINX protocol parity and shared image tests. Publish pinned coverage, operator credentials, backup responsibilities, lifecycle and migration caveats. |
+| 07a · Fresh Linux servers | 04, ADR 0004 | Provision an isolated lab and verify repeat runs, mixed ownership and independent releases with W04. |
+| 08 · HA qualification | 06, 07, 07a | Automate N03 and O01 on three independent servers with an external load generator. Rehearse restore, node loss, capacity and incident diagnostics. Reproduce release from a self-hosted registry and CI runner with mirrored dependencies. |
+| 09 · Expansion | 08, demonstrated demand | Evaluate GitOps, other schedulers, filesystems and adapters individually against existing gates. |
+
+## Later task — Evaluate optional application utilities (Option C)
+
+Deferred until after the first functional release. Depends on 04 and measured gaps from C10, C11 or C12. No P0 task depends on this work.
+
+1. Reproduce a case where configuration alone cannot prevent obsolete writes, confirm invalidation or bound duplicate work.
+2. Compare native behavior with a small opt-in utility for that operation. Test the surrounding page cache separately and measure changes to application code.
+3. Document guarantees, failure cases and adoption cost. Decide whether to ship the utility or retain configuration-only integration. Keep the existing path usable without it.
+
+## Decision dependencies
+
+* P0 integration and outage policy are settled. Verify native invalidation evidence and choose recovery mechanics and load limits through C12.
+* Accepted data loss and recovery time → topology, durable history, capacity and fault budgets.
+* P0 version-aware routing is settled. Verify signal precedence, HAProxy map updates and recovery behavior. Measure capacity at the accepted defaults.
+* Initial runtime scope is settled. Exact patch pins and CI cadence remain open.
+* Original code uses [Apache-2.0](../adr/0008-project-license.md). Before publication, verify package metadata and bundled license files, inventory redistributed dependencies and include required third-party notices.
+* Per-component ownership is settled. Discovery permissions, backup boundaries, optional VPS provisioning tool, lab provider, sizes and spending limit remain open.
+
+Only promote a provider after its stated contract passes. Record partial evidence as Experimental, pinned contract coverage as Compatible and maintained full end-to-end coverage as Reference.

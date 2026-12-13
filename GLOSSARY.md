@@ -1,0 +1,49 @@
+# Multi-server Next.js hosting
+
+Teams operate several copies of an application while users may still be interacting with earlier versions.
+
+## Language
+
+**Deployment configuration**:
+The team's description of where an application should run, which services it needs and who provides them.
+_Avoid_: Installation answers
+
+**External service**:
+A dependency the team supplies and manages independently of the toolkit, even when it runs alongside the application.
+_Avoid_: Remote service
+
+**Provisioning**:
+Preparing the infrastructure that will host an application and its dependencies.
+_Avoid_: Application rollout
+
+**Release**:
+A version of an application delivered as a unit with its matching assets and configuration.
+_Avoid_: Pod, rollout
+
+**Replica**:
+One running copy of a release. Several replicas can share one failure domain.
+_Avoid_: Independent server
+
+**Active release**:
+The release selected for new visits by default. A rollback can make an earlier release active again.
+_Avoid_: Newest release
+
+**Retained release**:
+An earlier release still available to handle compatible requests. Keeping its assets alone does not keep it routable.
+_Avoid_: Old assets
+
+**Retired release**:
+A release that no longer accepts new requests for execution. Its immutable assets can remain available.
+_Avoid_: Deleted release
+
+**Eligible lookup**:
+A new server-side lookup for content the application permits sharing. It excludes requests already in progress and responses reused by a browser.
+_Avoid_: Next page view
+
+**Stale entry**:
+An entry that needs refreshing but may still be served under its freshness policy.
+_Avoid_: Expired entry
+
+**Expired entry**:
+An entry that is no longer eligible to serve even if its contents are still available.
+_Avoid_: Stale entry

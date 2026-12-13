@@ -24,6 +24,14 @@ _Avoid_: Pod, rollout
 One running copy of a release. Several replicas can share one failure domain.
 _Avoid_: Independent server
 
+**Activation**:
+The point at which a release becomes the default destination for new visits.
+_Avoid_: Startup
+
+**Rollback**:
+Restoring a previous release as the default destination for new visits. It leaves application data changes in place.
+_Avoid_: Database restore
+
 **Active release**:
 The release selected for new visits by default. A rollback can make an earlier release active again.
 _Avoid_: Newest release

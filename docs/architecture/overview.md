@@ -73,6 +73,12 @@ Build once per fixture per release. Publish a manifest binding revision, deploym
 
 [ADR 0015](../adr/0015-native-image-caching.md) keeps the native optimizer in both modes. In shared mode, enable `images.customCacheHandler` on qualified builds and route IMAGE entries through the singular handler. Preserve the full opaque image key inside the release namespace. In local mode, leave image handling with Next.js while page and data handlers remain configured. The choice of image storage does not change application replica counts or provision a cache per replica.
 
+## Deployment safety in P0
+
+[ADR 0017](../adr/0017-deployment-safety.md) requires one deployment operation at a time per application and environment. Check capacity, configuration, image integrity, assets, readiness and functional smoke tests before switching new visits. Block proven capacity shortfalls unless explicitly overridden. Keep retained releases intact. Built-in checks work without application changes and teams can add health endpoints and smoke tests.
+
+Before activation, a failed check leaves the current release serving traffic. After activation, surface failures and the available rollback targets. Only an explicit operator request starts rollback. Verify the target image, configuration, assets and readiness before switching back. Keep the newer release's sessions subject to the same retention and safe recovery policy. Database changes remain the application's responsibility.
+
 ## Application scaling
 
 [ADR 0016](../adr/0016-independent-scaling.md) supports fixed replicas and optional CPU-based autoscaling in P0. Eight Next.js replicas in one release share the same logical cache. Scaling the application leaves Valkey, object storage and proxy topology unchanged. Check [CPU requests and resource metrics](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/) before enabling HPA. Keep retained release sizing independent.

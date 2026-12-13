@@ -110,7 +110,7 @@ Record last good response, detection, first sustained recovery, lost acknowledge
 
 After success, failure or interruption, collect redacted evidence and reverse injected faults. Automatically tear down disposable resources owned by the run, preserve existing infrastructure and verify that no billable lab resources remain. Report any leftovers with their owner and cleanup instructions.
 
-## Additional workflow tests from Q1
+## Additional workflow tests
 
 These proposed tests supplement the original 22 gates.
 
@@ -120,6 +120,9 @@ These proposed tests supplement the original 22 gates.
 | W02 | Local installation | Detect missing prerequisites before changes. Apply a valid plan twice without duplicating resources. |
 | W03 | Existing cluster | Compare application source before and after onboarding. Only configuration, dependencies and deployment files may change. Deploy the same image from each repository layout. Confirm equivalent behavior and no changes to external services during release or rollback. |
 | W04 | Fresh servers | Provision the lab with one external dependency. Repeat provisioning without replacing healthy resources. Deploy and roll back the app without invoking server setup. |
+| W05 | P0 capacity and activation | Prove a shortfall blocks deployment with remedies. Override capacity only, then inject a missing asset, failed readiness check and failed custom smoke test in separate runs. Require no switch and no early retirement. Verify built-in checks work without custom endpoints. |
+| W06 | P0 operator rollback | Inject persistent 5xx responses after activation. Require visible failure with no automatic release switch. Request rollback, reject an invalid target, then verify D03 with a valid target. Check that application data is unchanged by rollback. |
+| W07 | P0 concurrent operations | Race two pipelines and a rollback for one app/environment. Require one writer. Interrupt before and after activation, reconcile observed traffic and prevent a stale worker from publishing. Verify an unrelated environment and another app can proceed. |
 
 ## Requirement matrix
 
@@ -142,7 +145,7 @@ P0 = functional release. P1 = production release. The phase column is the requir
 | C13 | 5,7 | P0/P1 | P0 requires Valkey-only and hybrid modes, object outage recovery and shared-service isolation. Redis is conditional. P1 extends coverage to existing MinIO and remaining Redis qualification. |
 | D01 | 8 | P0 | Roll two digests under load. Capture Pages JSON, Flight and chunk signals. Zero missing retained assets, reload loops or unexpected 5xx in the bounded normal workload. |
 | D02 | 8–9 | P0 (ADR 0002) | Two tabs, conflicting and absent hints, expired releases, JS-disabled forms and hydrated actions. Verify intended release or explicit recovery and exactly zero unintended side effects. |
-| D03 | 8 | P0/P1 | Roll back matching image, configuration and assets. Recheck invalidations made while newer release was active. |
+| D03 | 8 | P0/P1 | On operator request, roll back matching image, configuration and assets. Recheck invalidations made while newer release was active. |
 | D04 | 8–9 | P1 | Terminate during slow stream and after work. Check admission stops and completion within grace. Record over-budget behavior. |
 | D05 | 8 | P1 | Warm allowlisted public routes under a load cap while invalidating. No private or stale writes. |
 | N01 | 6,9 | P0 | Compare direct and proxy HTTP/1.1 and configured HTTP/2. First shell arrives before barrier release. Check cookies, redirects, origins, JSON, RSC and image MIME. |

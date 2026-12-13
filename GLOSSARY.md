@@ -40,6 +40,10 @@ _Avoid_: Deleted release
 Requesting selected public routes before a release starts serving new visits so its first visitors can reuse generated content.
 _Avoid_: Build seeding
 
+**Tag generation**:
+A revision of a cache tag that advances when the tag is invalidated. It lets a reader tell whether an entry predates a relevant invalidation.
+_Avoid_: Release version
+
 **Eligible lookup**:
 A new server-side lookup for content the application permits sharing. It excludes requests already in progress and responses reused by a browser.
 _Avoid_: Next page view

@@ -69,6 +69,10 @@ Build once per fixture per release. Publish a manifest binding revision, deploym
 
 [ADR 0011](../adr/0011-object-storage-portability.md) allows one storage installation or separate endpoints for runtime payloads, assets and release manifests. P0 supports operator-managed endpoints. Test Garage first and evaluate SeaweedFS if needed. See the [provider comparison and qualification plan](object-storage.md).
 
+## Shared invalidation
+
+[ADR 0013](../adr/0013-tag-generations.md) selects shared tag generations for P0. Check authoritative state on eligible lookups without relying on notifications or persistent per-replica memory. Protect tag history under capacity pressure. Missing history for an existing value requires a safe miss or namespace quarantine. Only initialize generations when their history is known. The metadata layout and recovery mechanism remain open.
+
 ## Proposed contracts
 
 1. **Entry store** reads entry and relevant tag state from one consistent primary snapshot. Preserve opaque keys inside app, environment, family, schema and release isolation. Encode bounded, versioned data including status, headers, cacheControl, time units, buffers, typed arrays and maps. Corruption or unknown kinds produce measured misses. Physical TTL must cover permitted stale use. Never log raw keys.

@@ -42,6 +42,14 @@ Retire A under a controlled clock. Verify no retirement cleanup before grace exp
 
 **D05 (P1)** — Pause an allowlisted preactivation warm request after its origin read. Change the data and immediately invalidate through the active release. Resume warming and activate the candidate. Verify no obsolete result becomes fresh, including outer page output. Check concurrency against the configured cap and prove private and unlisted routes receive no warming requests. If a route cannot meet the race test, keep warming disabled for it.
 
+### C10 tag history and delayed publication
+
+Cache an entry tagged with two independent tags. Disconnect replica B, invalidate one tag on A, then reconnect B without delivering events. Require B to enforce the correct freshness policy on its first eligible lookup. Repeat with immediate expiry followed by a stale-while-revalidate request before B reconnects. An already expired entry must stay ineligible. Verify an unrelated tag remains usable.
+
+In an isolated test namespace, remove a generation record while retaining an old value. Check that the reader cannot mistake lost history for an initial generation, including after repopulation. Force capacity pressure and verify that metadata remains protected or affected entries become unusable. Refuse to acknowledge a failed invalidation. Repeat with inline values and object references.
+
+Run both late-writer schedules from the local procedure. Record whether each handler can observe the relevant generations before work begins and check them atomically at publication. Report this separately from read-side freshness.
+
 ### C12 recovery experiment
 
 Cache a public price of $100 on A and confirm reuse on B. Disconnect Valkey without clearing it. Change the origin price to $80 and attempt immediate invalidation on B. Record the HTTP result separately from the commit evidence. Require an observable failure or unknown outcome if the commit cannot be confirmed. Under concurrent reads, check declared retry, wait and regeneration limits and verify no independent local fallback.

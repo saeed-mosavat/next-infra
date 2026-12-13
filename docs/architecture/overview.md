@@ -75,6 +75,8 @@ Build once per fixture per release. Publish a manifest binding revision, deploym
 
 ## Deployment safety in P0
 
+See the [draft application contract](application-contract.md) for the reference Dockerfile requirements and proposed validation schedule.
+
 [ADR 0017](../adr/0017-deployment-safety.md) requires one deployment operation at a time per application and environment. Check capacity, configuration, image integrity, assets, readiness and functional smoke tests before switching new visits. Block proven capacity shortfalls unless explicitly overridden. Keep retained releases intact. Built-in checks work without application changes and teams can add health endpoints and smoke tests.
 
 Before activation, a failed check leaves the current release serving traffic. After activation, surface failures and the available rollback targets. Only an explicit operator request starts rollback. Verify the target image, configuration, assets and readiness before switching back. Keep the newer release's sessions subject to the same retention and safe recovery policy. Database changes remain the application's responsibility.

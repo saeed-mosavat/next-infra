@@ -18,6 +18,12 @@ Keep application settings separate. Accept protected local or process inputs, Ku
 
 [Cache outage policy](../adr/0006-cache-outages.md) allows bounded regeneration of public, recomputable content. A restored connection alone cannot establish that the cache reflects changes made during the outage. Test recovery across all replicas before claiming C12 support.
 
+## Public traffic and TLS
+
+[ADR 0021](../adr/0021-ingress-and-tls.md) defines two P0 paths. A fresh installation can expose HAProxy directly with an operator-supplied certificate. A team with existing ingress can terminate TLS there and forward to an internal HAProxy. In Kubernetes, install HAProxy in the cluster by default. An external HAProxy must follow the same [release routing](#release-routing-in-p0) and [proxy tests](validation.md#ingress-and-tls).
+
+The public edge replaces untrusted forwarding headers. Internal hops accept forwarded identity and scheme only from configured upstreams. Preserve the public host, query, cookies, navigation headers and streaming through every hop. Keep dynamic response caching off by default. Allow local HTTP and report DNS targets and connectivity without modifying records. P1 adds certificate automation and redundant ingress.
+
 ## Release routing in P0
 
 [ADR 0002](../adr/0002-release-routing.md) makes browser continuity a first-release requirement. Test two distinct builds during the initial framework probes. For the reference design, expose each release through a separate backend pool and map verified release identifiers to those pools at the proxy. Switch new visits only after the new pool and its assets pass readiness checks. Keep supported old requests on their matching pool. Rollback reverses the default destination while accounting for tabs already running the newer build.

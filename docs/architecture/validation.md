@@ -132,6 +132,14 @@ Run W08–W09 with synthetic sentinel values. Inspect successful and failed prev
 
 Exercise ignored local environment files, process variables, Kubernetes Secrets and a secret supplied through an existing Kubernetes integration. Confirm application settings remain under team control. Provision two independent installations, compare secret identities without logging values and repeat each deployment. Verify unique credentials across installations, stable credentials after reruns and no changes to external credentials. Exercise explicit rotation separately.
 
+## Ingress and TLS
+
+**P0 (N01, N02 and D01–D03)** — Compare local HTTP, HAProxy terminating TLS with a supplied certificate and an existing TLS ingress forwarding to internal HAProxy. Verify the public hostname and scheme, redirect targets, secure cookies, Server Action origin checks, old-tab routing and receipt of the first streaming chunk before the origin finishes. Confirm dynamic HTML and RSC responses never cross users. Check immutable asset headers. Test both trusted and untrusted forwarding inputs.
+
+Verify diagnostic output for correct DNS, an unresolved name, an unreachable endpoint and a mismatched certificate without any DNS changes. Exercise configured body and rate limits on both sides of their boundaries. Test uploads, slow streams, long requests and interrupted POSTs without automatic replay. Record effective limits at both hops. Repeat the routing suite before claiming compatibility for an external HAProxy configuration.
+
+**P1 (N03)** — Exercise certificate issuance and renewal with a staging issuer and an internal CA. Confirm clients see the renewed certificate. Verify HAProxy placement on separate nodes, then interrupt one proxy and one entry point separately under continuous traffic. Measure failures, recovery, release routing and duplicate mutations.
+
 ## Additional workflow tests
 
 These proposed tests supplement the original 22 gates.

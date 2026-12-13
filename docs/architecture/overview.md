@@ -8,7 +8,9 @@ Original project code uses [Apache-2.0](../../LICENSE). See [ADR 0008](../adr/00
 
 Teams can adopt the toolkit in an existing application without cloning the reference project. The default home for deployment configuration is the application repository. A separate infrastructure repository can deploy a published application image. Both workflows support unattended CI.
 
-The [optional wizard](../adr/0003-deployment-workflow.md) discovers the environment and writes reviewable YAML. Handwritten YAML follows the same path through prerequisite checks, validation, a change preview and deployment. Use environment variables for runtime values and overrides and protected references for secrets. Command names, precedence rules and file schema remain open.
+The [optional wizard](../adr/0003-deployment-workflow.md) discovers the environment and writes reviewable YAML. Handwritten YAML follows the same path through prerequisite checks, validation, a change preview and deployment. [ADR 0020](../adr/0020-configuration-and-secrets.md) supports a single base file with optional environment overrides and explicit variable substitution. Validate required values before deployment. Preview the merged result with override sources and redacted credentials.
+
+Keep application settings separate. Accept protected local or process inputs, Kubernetes Secrets and existing Kubernetes secret integrations. Generate credentials only for newly provisioned infrastructure, preserve them on repeated runs and require explicit rotation.
 
 [Provisioning](../adr/0004-provisioning-boundary.md) is independently selectable per supported component. For example, a team can keep its ingress and object storage while provisioning a cache. Start locally with Compose, support existing Kubernetes clusters first for real deployments, then add fresh Linux servers. Routine releases leave infrastructure ownership unchanged. No hosted control plane or permanent management agent is required.
 

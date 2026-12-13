@@ -126,6 +126,12 @@ Check that an unavailable digest, missing required assets and a failed smoke tes
 
 In P1, repeat the immutable release workflow using an automatically provisioned self-hosted registry and a dedicated remote builder.
 
+## Configuration and secret handling
+
+Run W08–W09 with synthetic sentinel values. Inspect successful and failed previews, logs, manifests intended for version control, CI output and release history for leaks. Verify a missing required variable or unresolved required secret stops deployment before any mutations. Errors should name the affected setting without revealing its value.
+
+Exercise ignored local environment files, process variables, Kubernetes Secrets and a secret supplied through an existing Kubernetes integration. Confirm application settings remain under team control. Provision two independent installations, compare secret identities without logging values and repeat each deployment. Verify unique credentials across installations, stable credentials after reruns and no changes to external credentials. Exercise explicit rotation separately.
+
 ## Additional workflow tests
 
 These proposed tests supplement the original 22 gates.
@@ -139,6 +145,8 @@ These proposed tests supplement the original 22 gates.
 | W05 | P0 capacity and activation | Prove a shortfall blocks deployment with remedies. Override capacity only, then inject a missing asset, failed readiness check and failed custom smoke test in separate runs. Require no switch and no early retirement. Verify built-in checks work without custom endpoints. |
 | W06 | P0 operator rollback | Inject persistent 5xx responses after activation. Require visible failure with no automatic release switch. Request rollback, reject an invalid target, then verify D03 with a valid target. Check that application data is unchanged by rollback. |
 | W07 | P0 concurrent operations | Race two pipelines and a rollback for one app/environment. Require one writer. Interrupt before and after activation, reconcile observed traffic and prevent a stale worker from publishing. Verify an unrelated environment and another app can proceed. |
+| W08 | P0 configuration | Validate base-only and overridden settings. Preview the winning source for each override and verify the applied settings match the redacted preview. Missing required inputs stop the plan. |
+| W09 | P0 secret handling | Exercise supported sources, redaction on success and failure, repeat provisioning and explicit rotation. Preserve external credentials. |
 
 ## Requirement matrix
 

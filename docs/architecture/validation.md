@@ -148,6 +148,12 @@ P1 O01 must exercise both an existing monitoring endpoint and the optional self-
 
 Trigger and resolve alerts for elevated 5xx, backend disconnection, failed invalidation, excess regeneration, memory pressure, object failures, replica shortfall, impending certificate expiry and failed activation. Route alerts to an isolated test receiver. Verify configurable thresholds and no automatic rollback. Check synthetic secrets, payloads, raw keys and user identifiers never appear in exported data. Vary URLs and tags to check label cardinality.
 
+## Documentation and discoverability
+
+For W11, start at the landing page on desktop and mobile. Reach Getting started in one action. Follow the [five core sections](delivery.md#public-documentation-plan) using consistent navigation, visible current-page state, page outlines and direct links to headings. Test keyboard navigation and focus visibility. Search titles, body text and identifiers. Verify representative queries such as `rollback`, `cacheHandler` and `Valkey` lead to the relevant section. Provide a useful empty result state. Search must work without an external account or hosted search service.
+
+Check internal links and anchors. Run quickstart steps and runnable examples against the release candidate from a clean environment. Compare the API reference against shipped commands, configuration schema and exports. Keep illustrative snippets clearly labeled. Confirm public pages make no unsupported compatibility claims.
+
 ## Additional workflow tests
 
 These proposed tests supplement the original 22 gates.
@@ -164,6 +170,7 @@ These proposed tests supplement the original 22 gates.
 | W08 | P0 configuration | Validate base-only and overridden settings. Preview the winning source for each override and verify the applied settings match the redacted preview. Missing required inputs stop the plan. |
 | W09 | P0 secret handling | Exercise supported sources, redaction on success and failure, repeat provisioning and explicit rotation. Preserve external credentials. |
 | W10 | P0 observability | Run [diagnostics and privacy tests](#observability-and-privacy) with no monitoring services. Verify counts, redaction and no unsolicited telemetry. |
+| W11 | P0 public documentation | Verify the landing page, five core sections, search, navigation, runnable examples and reference accuracy. |
 
 ## Requirement matrix
 

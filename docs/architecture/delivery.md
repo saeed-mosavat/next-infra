@@ -12,6 +12,20 @@ The design interview is complete. These defaults guide implementation alongside 
 | P1 production | Require Cache Components. Qualify Sentinel recovery, dedicated server provisioning, HA failover, optional monitoring, backups, certificate renewal and provider alternatives. Publish workload-specific benchmarks and runbooks. |
 | Later | Revisit optional application helpers, custom scaling, alternate schedulers and automation only after measured need. |
 
+## Public documentation plan
+
+Plan the landing page and searchable documentation site as P0 deliverables. The landing page should introduce the toolkit, explain who benefits from it, show a representative deployment and link directly to the quickstart, examples, compatibility status and source. Distinguish tested capabilities from planned features.
+
+| Documentation section | Reader outcome |
+|---|---|
+| Introduction | Understand prerequisites, scope, supported routers and when to adopt individual components. |
+| Getting started | Run the smallest local example, prove reuse across replicas, diagnose common failures and clean up. |
+| Basic usage | Configure an environment, integrate an existing application, validate, deploy, inspect status and roll back. |
+| Examples | Follow tested Pages, App and hybrid examples, then compare Valkey-only, hybrid storage and existing Kubernetes scenarios. |
+| API reference | Look up shipped CLI commands, flags, exit codes, configuration fields, types, defaults, environment variables and exported integration APIs. Mark version and stability. |
+
+Each feature owner updates relevant guides, examples and reference entries with the change. Verify examples against the matching release and link from errors to troubleshooting guidance. Expand the site in P1 with production, upgrade, backup and incident guides. [W11](validation.md#documentation-and-discoverability) defines the release check. Site tooling, visual design, hosting and publication remain undecided.
+
 ## Operating defaults
 
 **Configuration and ownership.** Use `next-infra.yaml` and an optional `next-infra/<environment>.yaml`. Merge maps recursively and replace lists and scalar values. Resolve explicit variable references after merging, then validate types and required values. Show override origins without printing secrets. Require an explicit deployment environment for changes. Discovery reads only the selected context and resources required for the plan. Track ownership and never delete external infrastructure.

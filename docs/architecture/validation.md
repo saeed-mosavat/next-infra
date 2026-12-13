@@ -42,7 +42,7 @@ Restore connectivity with the old entry intact. Verify automatic reconnection. N
 
 ## Hybrid storage and isolation
 
-For C13 in P0, pin Valkey and one S3-compatible reference server. Force values below, at and above the configured cutoff. Verify placement, byte-for-byte replay on another replica, expiry and tag invalidation. Measure encoded size, latency, memory and object requests. Record the cutoff rule explicitly.
+For C13 in P0, pin Valkey and one S3-compatible reference server. Run with no placement settings or prompts. For each supported kind, test complete payloads just below, at and above each built-in size boundary. Verify that hard limits hold for every kind, including safe handling of oversized entries. Verify placement, byte-for-byte replay on another replica, expiry and tag invalidation. Measure encoded size, latency, memory and object requests. Use these measurements to select and document the default boundaries and behavior at equality.
 
 Interrupt upload, invalidate during upload, fail pointer publication, and race two writers. Require a verified blob before exposing a pointer. Missing or corrupt blobs must produce controlled misses. Overlap reads with cleanup and verify that abandoned uploads are reclaimed after the grace window without deleting live objects or retained assets.
 

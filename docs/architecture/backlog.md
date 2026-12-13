@@ -7,7 +7,7 @@ See the [GitHub Issues map](https://github.com/saeed-mosavat/next-infra/issues?q
 | 01 · Framework probes | Next.js 16.x and Node.js 26 LTS (accepted) | Capture real handler calls, context fields, error propagation, cold seeds, image opt-in and two-build request traces. Publish the [four-way comparison](validation.md#cache-handler-comparison), including C10 and C12 counterexamples, before choosing an adapter. Record exact package licenses and pins. |
 | 02 · Local proof | 01, ADRs 0005 and 0006 | One demo command starts three replicas per selected fixture, HAProxy, Valkey and counted origin. One test command runs native controls and shared tests C01–05, C07–09, local C12 and N01–02. Demonstrate timed and on-demand invalidation and prove cross-process reuse. |
 | 02a · Local release routing | 01, ADR 0002 | Run two distinct builds behind HAProxy in Compose. Pass D01–D03 for Pages, App and hybrid fixtures, including old tabs and rollback. Can proceed alongside 02. |
-| 02b · Hybrid cache storage | 02, ADR 0010 | Pass P0 C13 on Valkey and S3. Verify isolation, interrupted writes and cleanup. Attempt Redis qualification with the same provider and report gaps. |
+| 02b · Hybrid cache storage | 02, ADR 0010 | Pass P0 C13 on Valkey and S3 with automatic whole-entry placement by kind and serialized size. Document measured defaults and hard limits. Verify isolation, interrupted writes and cleanup. Attempt Redis qualification with the same provider and report gaps. |
 | 03 · Cache Components | 02 | Run C06 on a dedicated fixture and publish hybrid probe results. Block production support on failing C06. |
 | 03a · Deployment workflow | 02, ADR 0003 | Generate YAML interactively and validate equivalent handwritten YAML. Run the same local plan and deployment unattended. Pass W01–02. |
 | 03b · Disposable lab automation | 02a, ADR 0007 | Accept existing inventory, configure test hosts with Ansible, evaluate OpenTofu and automate lab creation and teardown. Verify fault targets and cleanup after interrupted runs. |
@@ -17,7 +17,7 @@ See the [GitHub Issues map](https://github.com/saeed-mosavat/next-infra/issues?q
 | 07 · Provider qualification | 03, 05 | Complete P1 C13 including existing MinIO and any deferred Redis coverage, NGINX protocol parity and shared image tests. Publish pinned coverage, credential requirements, backup responsibilities, lifecycle and migration caveats. |
 | 07a · Fresh Linux servers | 04, ADR 0004 | Provision an isolated lab and verify repeat runs, mixed ownership and independent releases with W04. |
 | 08 · HA qualification | 06, 07, 07a | Automate N03 and O01 on three independent servers with an external load generator. Rehearse restore, node loss, capacity and incident diagnostics. Reproduce release from a self-hosted registry and CI runner with mirrored dependencies. |
-| 09 · Expansion | 08, demonstrated demand | Evaluate GitOps, other schedulers, filesystems and adapters individually against existing gates. |
+| 09 · Expansion | 08, demonstrated demand | Evaluate placement customization, GitOps, other schedulers, filesystems and adapters individually against existing gates. |
 
 ## Later task — Evaluate optional application utilities (Option C)
 

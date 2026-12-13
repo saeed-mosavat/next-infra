@@ -15,6 +15,10 @@ Allow several applications and environments to share infrastructure. Isolate val
 
 In P0, choose where to store each complete payload using its Next.js entry kind and serialized size. Ship built-in defaults with hard limits on inline size and total entry size. Users need no placement settings or wizard answers. Select the numeric defaults from measurements before release. Defer per-kind overrides and custom placement rules to later versions.
 
-## Open choices
+## Deployment modes and outages
 
-Decide whether installations may omit object storage and how to handle object storage outages. Runtime payloads and retained release assets have independent lifecycles.
+P0 supports both Valkey alone and Valkey with S3-compatible storage through configuration alone. Valkey-only deployments require no object storage endpoint or credentials. Both modes enforce inline size limits.
+
+During an object storage outage, continue serving healthy inline entries and processing invalidations through Valkey. Treat inaccessible public, recomputable payloads as misses with bounded regeneration under [ADR 0006](0006-cache-outages.md). Skip failed uploads without publishing broken references or diverting large payloads to Valkey. Resume object storage automatically and respect invalidations recorded during the outage.
+
+This policy applies only to runtime cache payloads. Missing retained release assets remain a release integrity failure.

@@ -42,7 +42,11 @@ Restore connectivity with the old entry intact. Verify automatic reconnection. N
 
 ## Hybrid storage and isolation
 
-For C13 in P0, pin Valkey and one S3-compatible reference server. Run with no placement settings or prompts. For each supported kind, test complete payloads just below, at and above each built-in size boundary. Verify that hard limits hold for every kind, including safe handling of oversized entries. Verify placement, byte-for-byte replay on another replica, expiry and tag invalidation. Measure encoded size, latency, memory and object requests. Use these measurements to select and document the default boundaries and behavior at equality.
+For C13 in P0, first deploy with Valkey alone, no S3 credentials and no object endpoint. Verify no object requests, cross-replica reuse, invalidation and inline size limits. Use the same application code for hybrid mode.
+
+In hybrid mode, seed both inline and object entries. Disconnect only object storage. Verify healthy inline hits, bounded regeneration of public content and continued invalidation. Check that failed uploads publish no new references and large values never spill into Valkey. Change the origin and invalidate the object entry during the outage. Restore storage with the original object intact. Verify automatic recovery, no revival of invalidated content and cross-replica reuse of a fresh upload.
+
+Pin Valkey and one S3-compatible reference server. Run with no placement settings or prompts. For each supported kind, test complete payloads just below, at and above each built-in size boundary. Verify that hard limits hold for every kind, including safe handling of oversized entries. Verify placement, byte-for-byte replay on another replica, expiry and tag invalidation. Measure encoded size, latency, memory and object requests. Use these measurements to select and document the default boundaries and behavior at equality.
 
 Interrupt upload, invalidate during upload, fail pointer publication, and race two writers. Require a verified blob before exposing a pointer. Missing or corrupt blobs must produce controlled misses. Overlap reads with cleanup and verify that abandoned uploads are reclaimed after the grace window without deleting live objects or retained assets.
 
@@ -95,7 +99,7 @@ P0 = functional release. P1 = production release. The phase column is the requir
 | C10 | 7 | P1, probe first | Run both late-writer schedules above, old-release edits, lost notifications, tag-index interleaving and metadata eviction. Publish exact unsupported boundaries. |
 | C11 | 7 | P1 | Burst one hot key, kill owner and delay old commit. Check declared generation and wait ceilings, fencing and owner-only release. |
 | C12 | 7,9 | P0/P1 | Disconnect, delay and restore primary. Assert finite waits and origin load, no claimed invalidation without a verified commit, no liveness restart storm. Repeat across promotion in P1. |
-| C13 | 5,7 | P0/P1 | P0 requires hybrid Valkey/S3 and shared-service isolation. Redis is conditional. P1 extends coverage to existing MinIO and remaining Redis qualification. |
+| C13 | 5,7 | P0/P1 | P0 requires Valkey-only and hybrid modes, object outage recovery and shared-service isolation. Redis is conditional. P1 extends coverage to existing MinIO and remaining Redis qualification. |
 | D01 | 8 | P0 | Roll two digests under load. Capture Pages JSON, Flight and chunk signals. Zero missing retained assets, reload loops or unexpected 5xx in the bounded normal workload. |
 | D02 | 8–9 | P0 (ADR 0002) | Two tabs, conflicting and absent hints, expired releases, JS-disabled forms and hydrated actions. Verify intended release or explicit recovery and exactly zero unintended side effects. |
 | D03 | 8 | P0/P1 | Roll back matching image, configuration and assets. Recheck invalidations made while newer release was active. |

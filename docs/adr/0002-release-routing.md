@@ -17,4 +17,6 @@ Recover expired safe navigation by loading the current release with a bounded re
 
 ## Routing implementation
 
-Use dynamically managed HAProxy maps first. Keep routing policy independent of proxy configuration so other proxies can implement the same contract. Reconsider a dedicated service only if experiments show a concrete gap. Signal precedence and detection of ambiguous requests remain open.
+Use dynamically managed HAProxy maps first. Keep routing policy independent of proxy configuration so other proxies can implement the same contract. Reconsider a dedicated service only if experiments show a concrete gap. For immutable assets use a validated deployment query or a unique manifest match. For navigation and hydrated actions use a validated deployment header. Accept a Pages build ID only when it uniquely identifies a routable release. Require agreement when multiple explicit signals exist. Never let a shared cookie override them. Route new visits without hints to the active release.
+
+Recover conflicting or stale navigation hints with one reload. Reject ambiguous release-sensitive mutations without replay. Do not blanket-reject ordinary API POSTs. Test whether the proxy can distinguish plain form actions. Where detection is unreliable, document the unsupported case and withhold the corresponding compatibility claim.

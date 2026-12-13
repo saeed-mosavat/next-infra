@@ -7,4 +7,4 @@ Use authoritative tag generations and atomic updates so replicas can detect inva
 
 ## Limits
 
-Preserve the distinction between stale-while-revalidate and immediate expiry. A counter alone cannot describe which policy applies. A generation first observed at publication cannot establish when rendering began. Validate the algorithm per cache family through C05, C06, C10 and C12 before claiming write protection. [ADR 0001](0001-invalidation.md) remains proposed.
+Preserve the distinction between stale-while-revalidate and immediate expiry. A counter alone cannot describe which policy applies. A generation first observed at publication cannot establish when rendering began. Validate the algorithm per cache family through C05, C06, C10 and C12 before claiming write protection. [ADR 0001](0001-invalidation.md) defines the boundary for confirmed invalidation.

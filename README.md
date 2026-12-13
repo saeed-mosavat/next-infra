@@ -14,7 +14,7 @@ An independent, open-source project for running Next.js applications across mult
 
 ## Follow the design
 
-Start with the [architecture review](docs/architecture/overview.md) and [accepted and proposed decisions](docs/adr/). The [validation plan](docs/architecture/validation.md) describes the evidence required for each claim. See the [backlog](docs/architecture/backlog.md), [issue tracker](https://github.com/saeed-mosavat/next-infra/issues) and [glossary](GLOSSARY.md).
+Start with the [implementation baseline](docs/architecture/delivery.md), [architecture review](docs/architecture/overview.md) and [accepted decisions](docs/adr/). The [validation plan](docs/architecture/validation.md) describes the evidence required for each claim. See the [backlog](docs/architecture/backlog.md), [issue tracker](https://github.com/saeed-mosavat/next-infra/issues) and [glossary](GLOSSARY.md).
 
 The [original specification](nextjs-selfhosting-project-spec.md) remains the baseline. Accepted decisions refine its scope, including version-aware routing in the first release.
 

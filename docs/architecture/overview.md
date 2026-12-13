@@ -1,6 +1,6 @@
 # Multi-server Next.js architecture review
 
-13 December 2026 · Proposal against [specification 0.1](../../nextjs-selfhosting-project-spec.md). All combinations are **Planned**. Source inspection establishes hypotheses for [tests](validation.md), not certification. See the [delivery sequence](backlog.md) and [glossary](../../GLOSSARY.md).
+13 December 2026 · Design baseline against [specification 0.1](../../nextjs-selfhosting-project-spec.md). All combinations are **Planned**. Source inspection establishes hypotheses for [tests](validation.md), not certification. See the [delivery sequence](backlog.md) and [glossary](../../GLOSSARY.md).
 
 ## Accepted product scope
 
@@ -14,7 +14,7 @@ Keep application settings separate. Accept protected local or process inputs, Ku
 
 [Provisioning](../adr/0004-provisioning-boundary.md) is independently selectable per supported component. For example, a team can keep its ingress and object storage while provisioning a cache. Start locally with Compose, support existing Kubernetes clusters first for real deployments, then add fresh Linux servers. Routine releases leave infrastructure ownership unchanged. No hosted control plane or permanent management agent is required.
 
-[First-release cache integration](../adr/0005-configuration-only.md) requires only dependencies and configuration. No application SDK, cache wrappers or changes to queries, mutations or rendering are in P0. Keep native invalidation and cross-replica reuse in scope. Report any unproven guarantees explicitly. ADR 0001 remains a proposal for stronger guarantees.
+[First-release cache integration](../adr/0005-configuration-only.md) requires only dependencies and configuration. No application SDK, cache wrappers or changes to queries, mutations or rendering are in P0. Keep native invalidation and cross-replica reuse in scope. Report any unproven guarantees explicitly. ADR 0001 defines when stronger guarantees can be claimed.
 
 [Cache outage policy](../adr/0006-cache-outages.md) allows bounded regeneration of public, recomputable content. A restored connection alone cannot establish that the cache reflects changes made during the outage. Test recovery across all replicas before claiming C12 support.
 
@@ -28,7 +28,7 @@ The public edge replaces untrusted forwarding headers. Internal hops accept forw
 
 [ADR 0002](../adr/0002-release-routing.md) makes browser continuity a first-release requirement. Test two distinct builds during the initial framework probes. For the reference design, expose each release through a separate backend pool and map verified release identifiers to those pools at the proxy. Switch new visits only after the new pool and its assets pass readiness checks. Keep supported old requests on their matching pool. Rollback reverses the default destination while accounting for tabs already running the newer build.
 
-Follow the [release cache lifecycle](../adr/0012-release-cache-lifecycle.md). Isolate all cached values including fetch results by release and propagate relevant invalidations across both pools. Automatically reclaim retired runtime caches after a configurable grace period. Optional P1 warming targets only explicitly selected public routes. Measure peak capacity during overlap. Require both the Compose and Kubernetes paths to pass D01–D03. Use dynamically managed HAProxy maps with a proxy-independent routing policy. Signal precedence still needs browser evidence.
+Follow the [release cache lifecycle](../adr/0012-release-cache-lifecycle.md). Isolate all cached values including fetch results by release and propagate relevant invalidations across both pools. Automatically reclaim retired runtime caches after a configurable grace period. Optional P1 warming targets only explicitly selected public routes. Measure peak capacity during overlap. Require both the Compose and Kubernetes paths to pass D01–D03. Use dynamically managed HAProxy maps with a proxy-independent routing policy. Verify the signal rules in ADR 0002 with browser traces.
 
 Default to one hour and at most two retained releases, whichever limit is reached first. Keep immutable assets for seven days independently. Size each retained pool separately. For example, ten active replicas plus two replicas for each of two retained releases means fourteen running replicas before rollout surge. The replica counts are illustrative.
 
@@ -107,9 +107,13 @@ Estimate each rollout phase using effective resource requests after preset overr
 
 ## Shared invalidation
 
-[ADR 0013](../adr/0013-tag-generations.md) selects shared tag generations for P0. Check authoritative state on eligible lookups without relying on notifications or persistent per-replica memory. Protect tag history under capacity pressure. Missing history for an existing value requires a safe miss or namespace quarantine. Only initialize generations when their history is known. The metadata layout and recovery mechanism remain open.
+[ADR 0013](../adr/0013-tag-generations.md) selects shared tag generations for P0. Check authoritative state on eligible lookups without relying on notifications or persistent per-replica memory. Protect tag history under capacity pressure. Missing history for an existing value requires a safe miss or namespace quarantine. Only initialize generations when their history is known. Validate the [recovery defaults](delivery.md#operating-defaults) against disconnects, promotion and delayed writers.
 
-## Proposed contracts
+## Observability
+
+[ADR 0022](../adr/0022-observability.md) keeps the toolkit usable offline without monitoring services. P0 includes private diagnostics, structured logs and counters. P1 provides optional self-hosted or operator-supplied metrics, dashboards, traces, centralized logs and alert rules. See the [monitoring tests](validation.md#observability-and-privacy).
+
+## Provider contracts to validate
 
 1. **Entry store** reads entry and relevant tag state from one consistent primary snapshot. Preserve opaque keys inside app, environment, family, schema and release isolation. Encode bounded, versioned data including status, headers, cacheControl, time units, buffers, typed arrays and maps. Corruption or unknown kinds produce measured misses. Physical TTL must cover permitted stale use. Never log raw keys.
 2. **Invalidation** distinguishes stale, immediate expiry and blocking regeneration. Keep tag state shared across affected releases even when values are isolated. Preserve path semantics per router. Compare observed generations atomically on publish when available. Never let eviction reset a generation to an apparently valid default. On uncertain metadata loss quarantine the namespace and rebuild from origin. See [ADR 1](../adr/0001-invalidation.md).

@@ -11,4 +11,4 @@ Keep application settings and secrets under the team's existing management. P0 s
 
 Generate unique credentials for newly provisioned infrastructure using a cryptographically secure generator. Persist them in the appropriate secret backend and reuse them across repeat operations. Never replace existing credentials during routine deployment. Rotation requires an explicit operation. Leave external credentials under operator control.
 
-Defer direct OpenBao and Vault clients and SOPS integration. File naming, detailed merge semantics and CLI spelling remain open.
+Defer direct OpenBao and Vault clients and SOPS integration. Follow the [configuration defaults](../architecture/delivery.md#operating-defaults) for filenames and merge order.

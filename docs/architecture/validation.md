@@ -140,6 +140,14 @@ Verify diagnostic output for correct DNS, an unresolved name, an unreachable end
 
 **P1 (N03)** — Exercise certificate issuance and renewal with a staging issuer and an internal CA. Confirm clients see the renewed certificate. Verify HAProxy placement on separate nodes, then interrupt one proxy and one entry point separately under continuous traffic. Measure failures, recovery, release routing and duplicate mutations.
 
+## Observability and privacy
+
+P0 must run with monitoring absent. Check structured application integration and deployment logs. Compare hit, miss and error counters against counted fixture traffic across two replicas. Trigger a cache outage and a failed activation. Verify doctor, status and releases show health and actionable diagnostics, distinguish unavailable metrics from zero, and suppress private test identifiers on public responses. Inspect captured outbound traffic for unsolicited analytics or crash reports.
+
+P1 O01 must exercise both an existing monitoring endpoint and the optional self-hosted profile. Import dashboards for application performance, cache behavior, regeneration and invalidation, Valkey, object storage, HAProxy, Kubernetes, release skew and image optimization. Compare dashboard values to fixture evidence. Trace a request and correlate redacted logs. Stop the collector and verify bounded queues and continued request handling.
+
+Trigger and resolve alerts for elevated 5xx, backend disconnection, failed invalidation, excess regeneration, memory pressure, object failures, replica shortfall, impending certificate expiry and failed activation. Route alerts to an isolated test receiver. Verify configurable thresholds and no automatic rollback. Check synthetic secrets, payloads, raw keys and user identifiers never appear in exported data. Vary URLs and tags to check label cardinality.
+
 ## Additional workflow tests
 
 These proposed tests supplement the original 22 gates.
@@ -155,6 +163,7 @@ These proposed tests supplement the original 22 gates.
 | W07 | P0 concurrent operations | Race two pipelines and a rollback for one app/environment. Require one writer. Interrupt before and after activation, reconcile observed traffic and prevent a stale worker from publishing. Verify an unrelated environment and another app can proceed. |
 | W08 | P0 configuration | Validate base-only and overridden settings. Preview the winning source for each override and verify the applied settings match the redacted preview. Missing required inputs stop the plan. |
 | W09 | P0 secret handling | Exercise supported sources, redaction on success and failure, repeat provisioning and explicit rotation. Preserve external credentials. |
+| W10 | P0 observability | Run [diagnostics and privacy tests](#observability-and-privacy) with no monitoring services. Verify counts, redaction and no unsolicited telemetry. |
 
 ## Requirement matrix
 

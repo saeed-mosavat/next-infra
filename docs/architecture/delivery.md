@@ -1,0 +1,33 @@
+# Implementation baseline
+
+The design interview is complete. These defaults guide implementation alongside the [ADRs](../adr/). The [original specification](../../nextjs-selfhosting-project-spec.md) remains the requirements baseline. Acceptance depends on [observed results](validation.md). No runtime combination is certified yet.
+
+## Start with the unknowns
+
+[Issue #2](https://github.com/saeed-mosavat/next-infra/issues/2) is the first implementation task. Pin supported patches, record production-build handler calls and capture real browser requests through two distinct releases. Use synthetic data. Report observed behavior, unsupported cases and reproducible failures before selecting libraries. Keep the four-way comparison in the [validation plan](validation.md#cache-handler-comparison).
+
+| Stage | Required outcome |
+|---|---|
+| P0 functional | Pages, classic App and hybrid fixtures, local Compose and existing Kubernetes. Configuration-only shared caching, both storage modes, version-aware routing, manual rollback, deployment checks and diagnostics. Attempt Cache Components immediately after the local proof. |
+| P1 production | Require Cache Components. Qualify Sentinel recovery, dedicated server provisioning, HA failover, optional monitoring, backups, certificate renewal and provider alternatives. Publish workload-specific benchmarks and runbooks. |
+| Later | Revisit optional application helpers, custom scaling, alternate schedulers and automation only after measured need. |
+
+## Operating defaults
+
+**Configuration and ownership.** Use `next-infra.yaml` and an optional `next-infra/<environment>.yaml`. Merge maps recursively and replace lists and scalar values. Resolve explicit variable references after merging, then validate types and required values. Show override origins without printing secrets. Require an explicit deployment environment for changes. Discovery reads only the selected context and resources required for the plan. Track ownership and never delete external infrastructure.
+
+**Routing and assets.** Use the [release signal contract](../adr/0002-release-routing.md). Serve verified release directories from a read-only HTTP origin behind HAProxy. Upload to a new directory, verify the manifest, then enable that release in the routing map. Keep writable publication separate from public reads. Test every hop before switching traffic. Serve appropriately versioned immutable files with long cache lifetimes. Avoid immutable caching for mutable public filenames.
+
+**Deployment safety.** Serialize conflicting changes per application and environment. Use a Kubernetes Lease for coordination and condition changes to the authoritative release record on its observed version and current operation identity. Treat lease expiry alone as insufficient protection from a resumed worker. Reject obsolete map updates, reconcile observed traffic and test worker interruption. Local deployments use a project-scoped lock. Never infer approval to roll back from monitoring signals.
+
+**Cache safety.** Start with separate metadata and payload keys, explicit generation records and bounded capacity. Prefer a no-eviction Valkey profile with explicit payload expiration and cleanup. Check failed writes and capacity pressure. In production start by testing append-only persistence with one-second synchronization. After uncertain promotion or restore, issue a fresh namespace identifier from durable deployment state outside the affected cache. Quarantine previous entries and allow bounded public recomputation until participating replicas have reconciled. A disconnected writer must never publish into the new namespace. If coordination cannot establish that boundary, keep shared reuse disabled and report degraded service. Test before claiming recovery guarantees.
+
+**Build and release.** Gate changes with lockfile, type, unit and relevant production-fixture checks. Run the pinned reference matrix on release candidates and after dependency changes. Schedule a nonblocking weekly canary check once CI exists. Record dependency versions, licenses, SBOM, artifact digests and scan results. Keep packages unpublished during contract discovery. Publish only after independent adoption tests and explicit release approval.
+
+**Recovery and sizing.** Back up release manifests, assets, configuration references, image digests and the corresponding registry content. Protect secrets through the operator's secret backend. Rehearse restore in isolation. Rebuild disposable caches from trusted data. Declare workload, load limits, permitted data loss and recovery times before each HA experiment. Require zero unexpected privacy leaks, missing retained assets and ordinary rollout 5xx in deterministic tests. Derive timeouts, thresholds, resource presets and alert values from measurements. Publish failures as well as successes.
+
+## Decisions that depend on evidence
+
+- Cache reuse, browser signals and stale-write protection require production fixture results. Preserve unsupported boundaries even when the reference demo works.
+- Qualify Garage first. Select a reference object store and Redis compatibility only after contract and operational tests.
+- Select an actual lab provider, instance sizes and spending cap for a specific authorized run. No paid resources are required for initial probes.

@@ -40,6 +40,16 @@ Cache a public price of $100 on A and confirm reuse on B. Disconnect Valkey with
 
 Restore connectivity with the old entry intact. Verify automatic reconnection. No replica may serve $100 on a new eligible lookup. Confirm that A can publish $80 and B can reuse it. Repeat with only B disconnected to test whether a missed invalidation can be detected by peers. Record unsupported cases explicitly if native hooks cannot satisfy the policy.
 
+## Hybrid storage and isolation
+
+For C13 in P0, pin Valkey and one S3-compatible reference server. Force values below, at and above the configured cutoff. Verify placement, byte-for-byte replay on another replica, expiry and tag invalidation. Measure encoded size, latency, memory and object requests. Record the cutoff rule explicitly.
+
+Interrupt upload, invalidate during upload, fail pointer publication, and race two writers. Require a verified blob before exposing a pointer. Missing or corrupt blobs must produce controlled misses. Overlap reads with cleanup and verify that abandoned uploads are reclaimed after the grace window without deleting live objects or retained assets.
+
+Use identical keys, paths and tags across two apps, two environments, two releases and two schemas on shared services. Change one value, invalidate and clean up one scope. Verify unrelated scopes remain intact, intended cross-release invalidation works and credentials cannot read or delete another application's data. Exercise capacity pressure and record the impact on neighbors.
+
+Try the same suite on pinned Redis with the same provider. Publish compatibility only on success. Record deferred cases. Complete the external MinIO contract and remaining provider qualification in P1.
+
 ## Real infrastructure procedure
 
 Use local Kubernetes for chart and routing checks before allocating servers. At the functional release milestone, repeat D01–D03 and W03 on a disposable multi-host development cluster. At HA qualification, run N03 and O01 with an external load generator. These runs can use separate sessions on the same lab design.
@@ -85,7 +95,7 @@ P0 = functional release. P1 = production release. The phase column is the requir
 | C10 | 7 | P1, probe first | Run both late-writer schedules above, old-release edits, lost notifications, tag-index interleaving and metadata eviction. Publish exact unsupported boundaries. |
 | C11 | 7 | P1 | Burst one hot key, kill owner and delay old commit. Check declared generation and wait ceilings, fencing and owner-only release. |
 | C12 | 7,9 | P0/P1 | Disconnect, delay and restore primary. Assert finite waits and origin load, no claimed invalidation without a verified commit, no liveness restart storm. Repeat across promotion in P1. |
-| C13 | 5,7 | P1 | Same operations on pinned Redis and Valkey. On both S3 targets interrupt upload and pointer commit, corrupt or remove blobs, overlap readers with cleanup. |
+| C13 | 5,7 | P0/P1 | P0 requires hybrid Valkey/S3 and shared-service isolation. Redis is conditional. P1 extends coverage to existing MinIO and remaining Redis qualification. |
 | D01 | 8 | P0 | Roll two digests under load. Capture Pages JSON, Flight and chunk signals. Zero missing retained assets, reload loops or unexpected 5xx in the bounded normal workload. |
 | D02 | 8–9 | P0 (ADR 0002) | Two tabs, conflicting and absent hints, expired releases, JS-disabled forms and hydrated actions. Verify intended release or explicit recovery and exactly zero unintended side effects. |
 | D03 | 8 | P0/P1 | Roll back matching image, configuration and assets. Recheck invalidations made while newer release was active. |

@@ -36,6 +36,10 @@ _Avoid_: Old assets
 A release that no longer accepts new requests for execution. Its immutable assets can remain available.
 _Avoid_: Deleted release
 
+**Cache warming**:
+Requesting selected public routes before a release starts serving new visits so its first visitors can reuse generated content.
+_Avoid_: Build seeding
+
 **Eligible lookup**:
 A new server-side lookup for content the application permits sharing. It excludes requests already in progress and responses reused by a browser.
 _Avoid_: Next page view

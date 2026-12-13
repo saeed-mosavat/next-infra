@@ -34,6 +34,14 @@ Exercise missing, unknown, conflicting and expired identifiers, including a Java
 
 Scale the retained pools independently under load. Check that active capacity stays unchanged. Interrupt a map update and restart HAProxy. Verify the last valid routing state can be restored without misrouting requests. For expired tabs, require bounded navigation recovery and explicit action failure without replay. Check unsaved form behavior and document potential loss. Also run the original rolling baseline separately.
 
+### Release cache lifecycle
+
+**D03** — Use identical route and fetch keys with different output shapes in releases A and B. Prove independent generation and same-release reuse. Update shared data through retained A and invalidate. Verify both releases respect the requested semantics while retaining their own output shapes. Repeat from B and roll back to A. Check that the same names in another environment remain untouched.
+
+Retire A under a controlled clock. Verify no retirement cleanup before grace expires. Reactivate A before an already queued cleanup runs and require it to skip A. Retire A again, wait a full grace period, then verify automatic cleanup is repeatable and leaves B, shared invalidation state, live blobs, static assets and rollback artifacts intact. Roll back after cleanup and require a clean regeneration from current data.
+
+**D05 (P1)** — Pause an allowlisted preactivation warm request after its origin read. Change the data and immediately invalidate through the active release. Resume warming and activate the candidate. Verify no obsolete result becomes fresh, including outer page output. Check concurrency against the configured cap and prove private and unlisted routes receive no warming requests. If a route cannot meet the race test, keep warming disabled for it.
+
 ### C12 recovery experiment
 
 Cache a public price of $100 on A and confirm reuse on B. Disconnect Valkey without clearing it. Change the origin price to $80 and attempt immediate invalidation on B. Record the HTTP result separately from the commit evidence. Require an observable failure or unknown outcome if the commit cannot be confirmed. Under concurrent reads, check declared retry, wait and regeneration limits and verify no independent local fallback.

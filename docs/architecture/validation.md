@@ -118,6 +118,14 @@ Retire a release and advance the test clock to day eight with fewer than ten new
 
 Exercise the count and age limits independently with eleven releases and with a release older than 30 days. Protect live references. Declining confirmation or running unattended without explicit approval must leave the deployment untouched. Verify authorized `--yes` still enforces target checks. Never reverse application data changes.
 
+## Application image acceptance
+
+In P0, build one release locally with the reference Dockerfile and another with a team-owned Dockerfile in CI. Deploy a prebuilt digest from an existing OCI registry without source access. Verify each release keeps its digest through scaling, restarts and rollback. Run the local demo without external registry credentials.
+
+Check that an unavailable digest, missing required assets and a failed smoke test each stop activation. Record preflight, pull, startup, readiness and smoke timings separately. Confirm routine deployment does not launch the browser or distributed failure suites. Run those separately against the reference fixtures in toolkit CI.
+
+In P1, repeat the immutable release workflow using an automatically provisioned self-hosted registry and a dedicated remote builder.
+
 ## Additional workflow tests
 
 These proposed tests supplement the original 22 gates.

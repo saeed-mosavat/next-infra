@@ -12,11 +12,11 @@ See the [GitHub Issues map](https://github.com/saeed-mosavat/next-infra/issues?q
 | 03a · Deployment workflow | 02, ADR 0003 | Generate YAML interactively and validate equivalent handwritten YAML. Run the same local plan and deployment unattended. Pass W01–02. |
 | 03b · Disposable lab automation | 02a, ADR 0007 | Accept existing inventory, configure test hosts with Ansible, evaluate OpenTofu and automate lab creation and teardown. Verify fault targets and cleanup after interrupted runs. |
 | 04 · Functional release | 02a, 02b, 03a, 03b, ADR 0002 | Schema-validated Helm chart on an existing cluster, retained HTTP origin, immutable release manifests, D01–D03 on release-specific Kubernetes Services plus the rolling baseline. Verify existing application source stays unchanged in both repository layouts, JS/TS config, diagnostics, cleanup protection and portable CI scripts. Pass W03 and repeat D01–D03 across hosts in a disposable development lab. |
-| 05 · Production consistency | 03, recovery objectives | Pass C10–12 within explicit boundaries, including lost tag history and delayed publication. Document failover, reconciliation, eviction, format upgrades, overload, stale incidents and cold recovery. |
+| 05 · Production consistency | 03, ADR 0014, recovery objectives | Pass C10–12 within explicit boundaries, including lost tag history and delayed publication. Verify primary reads and bounded recovery after lost invalidations. Document failover, reconciliation, eviction, format upgrades, overload, stale incidents and cold recovery. |
 | 06 · Production rollout hardening | 04, 05 | Test optional public warming against concurrent invalidation. Pass D04–05 and repeat D01–03 during key rotation and failover. Exercise failed deployment and asset recovery runbooks. |
 | 07 · Provider qualification | 03, 05 | Complete P1 C13 including existing MinIO and any deferred Redis coverage, NGINX protocol parity and shared image tests. Publish pinned coverage, credential requirements, backup responsibilities, lifecycle and migration caveats. |
 | 07a · Fresh Linux servers | 04, ADR 0004 | Provision an isolated lab and verify repeat runs, mixed ownership and independent releases with W04. |
-| 08 · HA qualification | 06, 07, 07a | Automate N03 and O01 on three independent servers with an external load generator. Rehearse restore, node loss, capacity and incident diagnostics. Reproduce release from a self-hosted registry and CI runner with mirrored dependencies. |
+| 08 · HA qualification | 06, 07, 07a | Automate N03 and O01 on three independent servers with an external load generator. Rehearse Sentinel promotion, persistent restore, node loss, capacity and incident diagnostics. Reproduce release from a self-hosted registry and CI runner with mirrored dependencies. |
 | 09 · Expansion | 08, demonstrated demand | Evaluate placement customization, GitOps, other schedulers, filesystems and adapters individually against existing gates. |
 
 ## Later task — Evaluate optional application utilities (Option C)
@@ -30,7 +30,7 @@ Deferred until after the first functional release. Depends on 04 and measured ga
 ## Decision dependencies
 
 * P0 integration and outage policy are settled. Verify native invalidation evidence and choose recovery mechanics and load limits through C12.
-* Accepted data loss and recovery time → topology, durable history, capacity and fault budgets.
+* Standalone and Sentinel are settled. Decide recovery coordination, persistence settings and measurable recovery budgets.
 * P0 version-aware routing is settled. Verify signal precedence, HAProxy map updates and recovery behavior. Measure capacity at the accepted defaults.
 * Initial runtime scope is settled. Exact patch pins and CI cadence remain open.
 * Original code uses [Apache-2.0](../adr/0008-project-license.md). Before publication, verify package metadata and bundled license files, inventory redistributed dependencies and include required third-party notices.

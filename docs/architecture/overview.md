@@ -69,6 +69,10 @@ Build once per fixture per release. Publish a manifest binding revision, deploym
 
 [ADR 0011](../adr/0011-object-storage-portability.md) allows one storage installation or separate endpoints for runtime payloads, assets and release manifests. P0 supports operator-managed endpoints. Test Garage first and evaluate SeaweedFS if needed. See the [provider comparison and qualification plan](object-storage.md).
 
+## Valkey deployment profiles
+
+[ADR 0014](../adr/0014-valkey-topology.md) selects standalone for the local demo and Sentinel for production HA. Smaller installations can use either. Use primary reads for authoritative state. Production persistence defaults on and remains configurable. Defer Cluster. Qualify standalone outages and Sentinel promotions separately through [C12 and N03](validation.md#sentinel-promotion-and-recovery).
+
 ## Shared invalidation
 
 [ADR 0013](../adr/0013-tag-generations.md) selects shared tag generations for P0. Check authoritative state on eligible lookups without relying on notifications or persistent per-replica memory. Protect tag history under capacity pressure. Missing history for an existing value requires a safe miss or namespace quarantine. Only initialize generations when their history is known. The metadata layout and recovery mechanism remain open.

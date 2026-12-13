@@ -56,6 +56,14 @@ Cache a public price of $100 on A and confirm reuse on B. Disconnect Valkey with
 
 Restore connectivity with the old entry intact. Verify automatic reconnection. No replica may serve $100 on a new eligible lookup. Confirm that A can publish $80 and B can reuse it. Repeat with only B disconnected to test whether a missed invalidation can be detected by peers. Record unsupported cases explicitly if native hooks cannot satisfy the policy.
 
+### Sentinel promotion and recovery
+
+In the designated HA lab, run C12 and N03 with persistence enabled. Seed both inline and object-backed entries for two releases. Delay replication while keeping the primary reachable. Invalidate immediately and record the commit receipt outside Valkey. Verify authoritative lookups use the primary even while replicas lag. Trigger primary loss before the update reaches the promotion candidate. Confirm whether the promoted node actually lacks the invalidation. If the write was refused or replicated, record that outcome and repeat the loss case under controlled conditions.
+
+Probe every app replica continuously, including one that missed the switch and one joining after it. Record any stale response, the detection interval and the first safe read. Require quarantine of suspect entries, bounded regeneration from current data and rejection of delayed writes from before recovery. Rejoin the former primary and restart a client. Neither may reintroduce obsolete entries. Verify restored cross-replica reuse and unaffected application isolation. Record any period where safety could not be established.
+
+Repeat after restoring an older persistent snapshot. Separately test a standalone cold start with persistence disabled. Report recovery times, peak origin load and lost acknowledgments per profile.
+
 ## Hybrid storage and isolation
 
 For C13 in P0, first deploy with Valkey alone, no S3 credentials and no object endpoint. Verify no object requests, cross-replica reuse, invalidation and inline size limits. Use the same application code for hybrid mode.
@@ -80,7 +88,7 @@ Accept an existing inventory or provision temporary VPS instances. Configure hos
 
 Start with an existing cluster. Verify context and namespace, RBAC, network policy enforcement and storage ownership. Render and validate Helm values, dry-run server-side, then deploy immutable digests. Verify actual placement with kubectl get pods -o wide and endpoints, not replica counts alone. Local kind results cannot establish physical host redundancy.
 
-For HA use three independent hosts with [three K3s servers and embedded etcd](https://docs.k3s.io/datastore/ha-embedded) or equivalent quorum, three distributed app replicas, two ingress instances behind a redundant entry point, an HA asset origin and a separate load generator. Candidate cache topology has one primary, two replicas and three Sentinel voters spread across hosts. Check spare capacity, persistent storage domains, backups and restoration on an isolated target before faults.
+For HA use three independent hosts with [three K3s servers and embedded etcd](https://docs.k3s.io/datastore/ha-embedded) or equivalent quorum, three distributed app replicas, two ingress instances behind a redundant entry point, an HA asset origin and a separate load generator. The reference Valkey HA topology has one primary, two replicas and three Sentinel voters spread across hosts. Check spare capacity, persistent storage domains, backups and restoration on an isolated target before faults.
 
 Run a continuous external TLS workload with old and new browser sessions, counted mutations and streamed responses. Establish a no-fault baseline. Roll v1 → v2 → v1 while recording endpoints, image digests, asset hashes, drain events and mutation receipts. Then isolate one fault at a time in the lab. Automate replica termination, node drain, sudden host loss, proxy restart during a release switch, cache disconnection, primary loss, network latency, packet loss, replica partition and storage interruption. Interrupt a deployment before activation and verify the previous release remains usable. Repeat rapid releases, old-tab actions and rollback under load. Restore quorum and baseline between experiments. A voluntary drain cannot establish sudden-loss behavior.
 
@@ -116,7 +124,7 @@ P0 = functional release. P1 = production release. The phase column is the requir
 | C09 | 7–8 | P0 | New C reuses current data. Old build seed cannot overwrite it. Check empty primary and seeded paths independently. |
 | C10 | 7 | P1, probe first | Run both late-writer schedules above, old-release edits, lost notifications, tag-index interleaving and metadata eviction. Publish exact unsupported boundaries. |
 | C11 | 7 | P1 | Burst one hot key, kill owner and delay old commit. Check declared generation and wait ceilings, fencing and owner-only release. |
-| C12 | 7,9 | P0/P1 | Disconnect, delay and restore primary. Assert finite waits and origin load, no claimed invalidation without a verified commit, no liveness restart storm. Repeat across promotion in P1. |
+| C12 | 7,9 | P0/P1 | Disconnect, delay and restore primary. Assert finite waits and origin load, no claimed invalidation without a verified commit, no liveness restart storm. Repeat across Sentinel promotion and snapshot restore in P1. |
 | C13 | 5,7 | P0/P1 | P0 requires Valkey-only and hybrid modes, object outage recovery and shared-service isolation. Redis is conditional. P1 extends coverage to existing MinIO and remaining Redis qualification. |
 | D01 | 8 | P0 | Roll two digests under load. Capture Pages JSON, Flight and chunk signals. Zero missing retained assets, reload loops or unexpected 5xx in the bounded normal workload. |
 | D02 | 8–9 | P0 (ADR 0002) | Two tabs, conflicting and absent hints, expired releases, JS-disabled forms and hydrated actions. Verify intended release or explicit recovery and exactly zero unintended side effects. |

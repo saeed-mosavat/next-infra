@@ -2,6 +2,21 @@
 
 All rows are unrun. The commands below describe a future harness. On 13 December 2026 this workspace contained no app or manifests. Local Node was 22.23.2, Compose 5.5.1 was installed, the Docker daemon was unreachable, Helm was absent from PATH and kubectl had no current context.
 
+## Cache handler comparison
+
+[Framework probes](https://github.com/saeed-mosavat/next-infra/issues/2) establish the baseline. Use the same production fixture source, framework and runtime pins, dataset, replica count and workload. Rebuild only where integration requires it. Record configuration differences, backend versions and any patches. Use fresh namespaces and separate cold and warm runs.
+
+| Candidate | Role | Key question |
+|---|---|---|
+| Native Next.js | Control | Does the runtime-only path actually expose independent generation on B? |
+| Official Redis example | Reference | Can invalidation interleave with entry publication and tag indexing? |
+| ForteDigital | Incremental reuse candidate | Can a late replica replace current content with its build seed? |
+| Minimal experimental adapter | Comparison | Which gaps can public hooks close without application changes? |
+
+Start with C01, C04, C05, C10 and C12 probes. Expand to the applicable [release gates](#requirement-matrix) before adoption. Evaluate C06 independently for plural handlers. Record pass, fail, unsupported or unrun per candidate and case. Native caching establishes expected behavior for a single replica. Cross-replica reuse is measured separately.
+
+Reject candidates for any claimed scope where required correctness or privacy tests fail. Among qualifying options compare latency percentiles, origin calls, memory, configuration changes, maintenance history, upgrade work and licensing obligations. Report the evidence and recommend reuse, adaptation or implementation per cache family. A failed trial with a reproducible counterexample is a useful result.
+
 ## Local procedure
 
 1. Check node --version, docker version and docker compose version. Pin the toolchain. Build each fixture once with next build and standalone output. Copy public and .next/static or verify published assets. Boot a clean Compose project per run using docker compose up -d --wait with the future project file. Keep direct A/B/C ports on loopback or inside the test network. Route browsers through HAProxy.

@@ -57,6 +57,8 @@ Build once per fixture per release. Publish a manifest binding revision, deploym
 
 ## Reuse assessment
 
+**Accepted evaluation strategy.** The project owns the [compatibility suite](validation.md#cache-handler-comparison). Compare native Next.js, the official Redis example, ForteDigital and a minimal experimental adapter before selecting code to reuse. Decide separately for incremental caching and Cache Components. No implementation has been selected.
+
 * [Official ISR sample](https://github.com/vercel/next.js/blob/v16.5.1/examples/cache-handler-redis/cache-handler.js#L136-L169) restores binary and map data but separates value and tag-index writes. Pause between them and invalidate. [Remote sample](https://github.com/vercel/next.js/blob/v16.5.1/examples/cache-handler-redis/remote-cache-handler.js#L153-L225) illustrates stream encoding and clock-based tags. Test clock skew and memory limits. Treat both as MIT reference material.
 * [Neshca 1.9.0](https://registry.npmjs.org/@neshca/cache-handler/1.9.0) is MIT with a Next peer range below 15. Exclude from the 16 trial.
 * [ForteDigital 3.4.0](https://registry.npmjs.org/@fortedigital/nextjs-cache-handler/3.4.0) is MIT and accepts ≥16.1.5. Its [matrix](https://github.com/fortedigital/nextjs-cache-handler#compatibility-matrix) excludes Cache Components. Reuse its [test scenarios](https://github.com/fortedigital/nextjs-cache-handler/tree/a235e12fd37b0ff417d8b2dcc4d4b7a4a263c50f/examples/redis-minimal/e2e/isolated) for initial reads and overwrites. Compare against native behavior and a minimal adapter before adopting. Require C01–05, C07–10, C12 and N02 evidence for claimed scope. Preserve notices for copied code.

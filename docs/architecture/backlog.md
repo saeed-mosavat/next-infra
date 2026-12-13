@@ -4,7 +4,7 @@ See the [GitHub Issues map](https://github.com/saeed-mosavat/next-infra/issues?q
 
 | Order | Depends on | Exit criteria |
 |---|---|---|
-| 01 · Framework probes | Next.js 16.x and Node.js 26 LTS (accepted) | Capture real handler calls, context fields, error propagation, cold seeds, image opt-in and two-build request traces. Run C10 and C12 counterexamples before choosing an adapter. Record exact package licenses and pins. |
+| 01 · Framework probes | Next.js 16.x and Node.js 26 LTS (accepted) | Capture real handler calls, context fields, error propagation, cold seeds, image opt-in and two-build request traces. Publish the [four-way comparison](validation.md#cache-handler-comparison), including C10 and C12 counterexamples, before choosing an adapter. Record exact package licenses and pins. |
 | 02 · Local proof | 01, ADRs 0005 and 0006 | One demo command starts three replicas per selected fixture, HAProxy, Valkey and counted origin. One test command runs native controls and shared tests C01–05, C07–09, local C12 and N01–02. Demonstrate timed and on-demand invalidation and prove cross-process reuse. |
 | 02a · Local release routing | 01, ADR 0002 | Run two distinct builds behind HAProxy in Compose. Pass D01–D03 for Pages, App and hybrid fixtures, including old tabs and rollback. Can proceed alongside 02. |
 | 03 · Cache Components | 02 | Run C06 on a dedicated fixture and publish hybrid probe results. Block production support on failing C06. |

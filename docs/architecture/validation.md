@@ -34,6 +34,12 @@ Exercise missing, unknown, conflicting and expired identifiers, including a Java
 
 Scale the retained pools independently under load. Check that active capacity stays unchanged. Interrupt a map update and restart HAProxy. Verify the last valid routing state can be restored without misrouting requests. For expired tabs, require bounded navigation recovery and explicit action failure without replay. Check unsaved form behavior and document potential loss. Also run the original rolling baseline separately.
 
+### Native image caching
+
+Run N01 and N02 on production Pages, App and hybrid fixtures through the proxy and directly. Use a counted image source and a fresh client. In shared mode, warm a supported variant on A, observe its IMAGE commit and require a shared hit on B with identical bytes and no additional source fetch. Repeat after restarting B. Check both Valkey-only and hybrid storage, including expiry, missing objects and oversized entries. In local mode verify no IMAGE handler calls while shared page reuse still passes.
+
+Vary source, allowed width, quality and Accept independently. Assert MIME, decoded dimensions, ETag and conditional request behavior against the native control. Give two live releases different image bytes at the same path. Verify each response against its release through activation and rollback. Record ambiguous routing separately from cache-key isolation. Only claim shared support for passing combinations.
+
 ### Release cache lifecycle
 
 **D03** — Use identical route and fetch keys with different output shapes in releases A and B. Prove independent generation and same-release reuse. Update shared data through retained A and invalidate. Verify both releases respect the requested semantics while retaining their own output shapes. Repeat from B and roll back to A. Check that the same names in another environment remain untouched.

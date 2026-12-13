@@ -73,6 +73,12 @@ Build once per fixture per release. Publish a manifest binding revision, deploym
 
 [ADR 0015](../adr/0015-native-image-caching.md) keeps the native optimizer in both modes. In shared mode, enable `images.customCacheHandler` on qualified builds and route IMAGE entries through the singular handler. Preserve the full opaque image key inside the release namespace. In local mode, leave image handling with Next.js while page and data handlers remain configured. The choice of image storage does not change application replica counts or provision a cache per replica.
 
+## Application scaling
+
+[ADR 0016](../adr/0016-independent-scaling.md) supports fixed replicas and optional CPU-based autoscaling in P0. Eight Next.js replicas in one release share the same logical cache. Scaling the application leaves Valkey, object storage and proxy topology unchanged. Check [CPU requests and resource metrics](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/) before enabling HPA. Keep retained release sizing independent.
+
+Estimate each rollout phase using effective resource requests after preset overrides. Compare requested CPU and memory against remaining capacity per eligible node under [topology spread constraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/). Show current demand, temporary overlap, draining workloads and potential autoscaling growth separately. Flag known connection and capacity limits on shared dependencies. Identify unknown limits explicitly. Recheck before activation because a plan does not reserve resources.
+
 ## Valkey deployment profiles
 
 [ADR 0014](../adr/0014-valkey-topology.md) selects standalone for the local demo and Sentinel for production HA. Smaller installations can use either. Use primary reads for authoritative state. Production persistence defaults on and remains configurable. Defer Cluster. Qualify standalone outages and Sentinel promotions separately through [C12 and N03](validation.md#sentinel-promotion-and-recovery).

@@ -86,6 +86,14 @@ For the P0 external S3 path, supply pre-existing buckets and scoped credentials.
 
 Try the same suite on pinned Redis with the same provider. Publish compatibility only on success. Record deferred cases. Complete the external MinIO contract and remaining provider qualification in P1.
 
+## Scaling and rollout capacity
+
+Extend W03 and C09 on Kubernetes in P0. Scale a fixed deployment from three to eight replicas across three equally eligible hosts. With a one-pod skew limit and sufficient resources, expect 3/3/2 in any order. Verify actual placement, shared cache hits on new replicas and unchanged proxy, Valkey and object storage counts. Constrain one host and verify warnings reflect the selected spread policy.
+
+Exercise CPU-based HPA under rising and falling load. Record desired and ready replicas, configured bounds and stabilization time. Reapply the chart during autoscaling and verify it does not reset replica counts. Test missing CPU requests and missing metrics. Verify explicit resource overrides in rendered manifests and planner totals. Publish workload and measurements behind each preset before recommending it.
+
+Plan a switch with eight active replicas, two retained pools of two and eight incoming replicas. If all overlap, the plan must show 20 application replicas before additional surge or draining capacity. Test with capacity for only 16, then with enough aggregate CPU but insufficient capacity on eligible nodes. Verify pre-deployment warnings and compare the estimated peak with observed scheduling. Repeat with a constrained shared-service connection budget. In P1 repeat under node loss for N03.
+
 ## Real infrastructure procedure
 
 Use local Kubernetes for chart and routing checks before allocating servers. At the functional release milestone, repeat D01–D03 and W03 on a disposable multi-host development cluster. At HA qualification, run N03 and O01 with an external load generator. These runs can use separate sessions on the same lab design.

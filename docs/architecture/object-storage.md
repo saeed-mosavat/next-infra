@@ -2,9 +2,9 @@
 
 13 December 2026 · [Accepted requirements](../adr/0011-object-storage-portability.md) · All integrations Planned. This is a source review. No operator workload, failover or resource measurements have run.
 
-## Trial order
+## Accepted trial order
 
-Test Garage first for the three-server lab. Compare SeaweedFS before selecting a default if Garage cannot meet the contract or operators require a permissively licensed storage server. This revisits the SeaweedFS preference in specification §5.1. No change to the Apache-2.0 license for original toolkit code is proposed. Review third-party distribution obligations before bundling any server.
+Under [ADR 0011](../adr/0011-object-storage-portability.md), test Garage first for the three-server lab. Maintain one provisioned implementation in P0 alongside the external S3 path. Compare SeaweedFS before selecting a default if Garage cannot meet the contract or operators require a permissively licensed storage server. This revisits the SeaweedFS preference in specification §5.1. No change to the Apache-2.0 license for original toolkit code is proposed. Review third-party distribution obligations before bundling any server.
 
 | Candidate and upstream evidence | Operational fit and limitation |
 |---|---|

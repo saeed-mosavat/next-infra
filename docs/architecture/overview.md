@@ -67,7 +67,7 @@ Build once per fixture per release. Publish a manifest binding revision, deploym
 
 [ADR 0010](../adr/0010-hybrid-cache-storage.md) advances hybrid storage to P0. Teams can choose Valkey alone or add S3-compatible storage without application changes. An S3 outage leaves inline reads and invalidation operational. Regenerate eligible content within bounds and resume object storage automatically without spilling large entries into Valkey. The functional release must also pass the [hybrid and isolation tests](validation.md#hybrid-storage-and-isolation) on real services. Redis compatibility is conditional on the same provider passing the contracts on a pinned version and topology.
 
-[ADR 0011](../adr/0011-object-storage-portability.md) allows one storage installation or separate endpoints for runtime payloads, assets and release manifests. See the [provider comparison and qualification plan](object-storage.md).
+[ADR 0011](../adr/0011-object-storage-portability.md) allows one storage installation or separate endpoints for runtime payloads, assets and release manifests. P0 supports operator-managed endpoints. Test Garage first and evaluate SeaweedFS if needed. See the [provider comparison and qualification plan](object-storage.md).
 
 ## Proposed contracts
 

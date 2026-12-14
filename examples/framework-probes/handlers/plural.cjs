@@ -1,11 +1,27 @@
+const { createHash } = require('node:crypto')
 const delegate = require('./upstream/plural.cjs')
 const { describe, event, trace } = require('./trace.cjs')
 
 module.exports = {
   get(key, softTags) {
-    return trace('plural', 'get', () => delegate.get(key, softTags), key, { softTagCount: softTags?.length })
+    return trace('plural', 'get', async () => {
+      const entry = await delegate.get(key, softTags)
+      // The reference handler rebuilds a finite stream from already buffered bytes.
+      if (entry && process.env.PROBE_PLURAL === '1') {
+        const [value, sample] = entry.value.tee()
+        const digest = createHash('sha256')
+        for await (const chunk of sample) digest.update(chunk)
+        event('replayed-stream', { family: 'plural', sha256: digest.digest('hex') })
+        return { ...entry, value }
+      }
+      return entry
+    }, key, { softTagCount: softTags?.length })
   },
   set(key, pending) {
+    if (process.env.PROBE_REJECT_PENDING === '1') {
+      pending.catch(() => {})
+      pending = Promise.reject(new Error('Rejected pending fixture entry'))
+    }
     const entry = pending.then((value) => {
       event('pending-resolved', { family: 'plural', entry: describe(value) })
       return value

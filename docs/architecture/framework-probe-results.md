@@ -76,7 +76,25 @@ Image opt-in used a counted local image source. In local mode each replica fetch
 | Offline `updateTags` error to caller | Unsupported for shared state | Fail, handler threw and HTTP still reported dispatched | Unsupported | Unsupported |
 | Cache Components plus Pages Router | Hybrid build and Pages runtime request passed | Hybrid build and Pages runtime request passed | Unrun | Unrun |
 
-Cache Components used a separate production build and a dynamic outer shell. Official replay used one origin invocation per cold key across A and B. Observed plural calls included `get(cacheKey, softTags)`, `set(cacheKey, pendingEntry)`, `refreshTags`, `getExpiration` and `updateTags(tags, durations)`. A resolved pending entry contained a readable stream, tags, timestamp, and stale, revalidate and expire durations. A rendered error appeared after HTTP 200 and the official handler's stream drain threw. An independently rejected pending promise, private exclusion, dynamic holes and cacheLife expiry remain unrun. [Plural API](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheHandlers)
+Observed plural calls included `get(cacheKey, softTags)`, `set(cacheKey, pendingEntry)`, `refreshTags`, `getExpiration` and `updateTags(tags, durations)`. A resolved pending entry contained a readable stream, tags, timestamp, and stale, revalidate and expire durations. A rendered error appeared after HTTP 200 and the official handler's stream drain threw. [Plural API](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheHandlers)
+
+### Cache Components qualification (C06)
+
+[Issue #5](https://github.com/saeed-mosavat/next-infra/issues/5) ran the dedicated plural build with the same Next.js, Node.js and Valkey pins listed above. The [reproduction commands](../../examples/framework-probes/README.md#cache-components-c06) produce per-replica observations and a machine-readable verdict. Both supported probe configurations built successfully with the App and Pages Router enabled. ForteDigital and the experimental singular integration have no plural handlers in this fixture.
+
+| Check | Official Redis observation |
+|---|---|
+| Default and remote replay | Each direction took one origin call per cold key. Reader A and reader B returned the writer's marker, and their cached stream digests matched for each directive. |
+| Explicit and soft tags | Immediate tag expiry and a separate `revalidatePath('/stream-probe')` trial both changed the observed revision from 100 to 80 for both directives. |
+| `cacheLife` | With revalidate at 1 second and expiry at 3 seconds, B served revision 100 while the origin refresh was paused, then A read 80. The first read after a separate entry expired returned 80. |
+| Rejected pending entry | The injected pending promise rejected and the handler's `set` threw. The first response was HTTP 200, the next replica regenerated and a third reader reused the new value. The origin counted two renders. |
+| Dynamic hole and private exclusion | The public marker matched across requests while the dynamic hole reflected each request header. Four private requests across two replicas returned the expected synthetic viewer or anonymous marker with zero shared entry lookups or writes. |
+| Hybrid router build | Pages runtime HTML matched the same replica's client JSON. The App Router exercised both Cache Components directives in the same standalone build. |
+| Tag history and invalidation receipt | Removing the recorded tag timestamp left revision 100 eligible for both directives. With Valkey disconnected, the handler threw and HTTP still returned 200 with `dispatched: true`. |
+
+Native reproduced independent stream generation and passed the local dynamic, private and hybrid checks. In the native short-lifetime trial the held stale lookup exceeded the 2.2-second request deadline for each directive, then the next read returned 80. Expired entries regenerated normally. The privacy probe covers direct server requests for synthetic cookies. Client prefetch, browser cache behavior and other providers remain outside this run.
+
+Production support remains blocked. The reference handler's replay and hybrid build results support further experiments, while lost tag history and missing invalidation receipts prevent qualification. `--require-c06` reports the reference result with exit status 1.
 
 ## Two-build requests
 

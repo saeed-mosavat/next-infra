@@ -31,3 +31,15 @@ VALKEY_SERVER=/absolute/path/to/valkey-server node examples/local-proof/check-ro
 ```
 
 The standalone fixture image and the [application contract](../../docs/architecture/application-contract.md) define the local build and readiness seams. The experimental cache adapter uses V8 serialization with a versioned envelope, a bounded payload and Valkey scripts that check authoritative tag history before replay. The adapter, test fault controls and replica-selection header are for this lab.
+
+## Run the two-release cache and rollback proof
+
+From the repository root, run the D03 cache scenario with Docker Compose.
+
+```sh
+examples/local-proof/check-release-lifecycle.sh
+```
+
+The lab starts two replicas of each standalone release and an unrelated environment on a private network. It switches active and retained routing through HAProxy, checks same-release reuse, invalidates the two release caches from each retained pool in turn, and verifies that the same image path returns the correct bytes after activation and rollback. A background worker processes retirement after a three-second lab grace interval. The test removes its first command container before the worker runs and starts a fresh container to verify cleanup and rollback.
+
+The runner writes observations, image IDs, replica IDs and the Compose log to `examples/local-proof/evidence/`. Set `LOCAL_PROOF_OUT` to collect them elsewhere. See the [D03 results and limitations](../../docs/architecture/release-cache-results.md).

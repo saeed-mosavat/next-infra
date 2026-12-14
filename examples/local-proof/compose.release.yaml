@@ -1,0 +1,54 @@
+services:
+  a:
+    build:
+      args:
+        PROBE_IMAGES: '1'
+  b:
+    environment:
+      REDIS_URL: redis://valkey:6379
+  release-b:
+    image: ${COMPOSE_PROJECT_NAME}-release-b
+    build:
+      context: ../..
+      dockerfile: examples/local-proof/Dockerfile
+      args:
+        PROBE_CANDIDATE: local-proof
+        PROBE_IMAGES: '1'
+        PROBE_RELEASE: release-b
+    environment: &environment
+      PROBE_ORIGIN: http://origin:9000
+      REDIS_URL: redis://valkey:6379
+      LOCAL_PROOF_NAMESPACE: local-proof
+    healthcheck: &health
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/probe-ready').then(r=>process.exit(r.status===204?0:1)).catch(()=>process.exit(1))"]
+      interval: 1s
+      timeout: 1s
+      retries: 20
+  release-b-peer:
+    image: ${COMPOSE_PROJECT_NAME}-release-b
+    environment: *environment
+    healthcheck: *health
+  unrelated:
+    image: ${COMPOSE_PROJECT_NAME}-shared
+    environment:
+      <<: *environment
+      LOCAL_PROOF_NAMESPACE: local-proof-unrelated
+    healthcheck: *health
+  gateway:
+    depends_on: !override
+      a: { condition: service_healthy }
+      release-b: { condition: service_healthy }
+    volumes: !override
+      - ./release-gateway.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ./release-routes.map:/lab/routes.map:ro
+  maintenance:
+    image: ${COMPOSE_PROJECT_NAME}-workspace
+    command: [node, examples/local-proof/release-maintenance.mjs]
+    depends_on:
+      gateway: { condition: service_started }
+      valkey: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:9001/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 1s
+      timeout: 1s
+      retries: 20

@@ -97,7 +97,7 @@ export async function fixtureOrigin({ host = '127.0.0.1', port = 0, control } = 
     calls(family, slug) {
       return events.filter((entry) => entry.phase === 'runtime' && entry.family === family && entry.slug === slug).length
     },
-    edit(slug) { revisions.set(slug, 80) },
+    edit(slug, revision = 80) { revisions.set(slug, revision) },
     pause(slug) {
       const hold = barrier()
       holds.set(slug, hold)

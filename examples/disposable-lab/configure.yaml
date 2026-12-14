@@ -1,0 +1,39 @@
+---
+- name: Configure designated disposable Linux hosts
+  hosts: next_infra_lab
+  gather_facts: false
+  any_errors_fatal: true
+  pre_tasks:
+    - name: Require explicit designation before contacting the hosts
+      ansible.builtin.assert:
+        that:
+          - next_infra_lab_run | default('') == expected_lab_run
+        fail_msg: Run ID must match the inventory designation for each host
+      tags: always
+
+    - name: Gather the operating system and operator home
+      ansible.builtin.setup:
+        gather_subset:
+          - "!all"
+          - "!min"
+          - system
+          - env
+
+    - name: Require Linux
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.system == 'Linux'
+          - ansible_facts.env.HOME is defined
+
+  tasks:
+    - name: Create a private run directory for fixture evidence
+      ansible.builtin.file:
+        path: "{{ ansible_facts.env.HOME }}/.next-infra-lab/{{ expected_lab_run }}"
+        state: directory
+        mode: "0700"
+
+    - name: Record the run and host identity
+      ansible.builtin.copy:
+        content: "{{ {'run': expected_lab_run, 'host': inventory_hostname} | to_json }}\n"
+        dest: "{{ ansible_facts.env.HOME }}/.next-infra-lab/{{ expected_lab_run }}/host.json"
+        mode: "0600"

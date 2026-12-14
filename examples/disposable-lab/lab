@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+directory=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ownership=io.next-infra.lab.run
+hosts=(host1 host2 host3)
+
+fail() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+usage() {
+  fail "Usage: lab up|down RUN | lab configure RUN [INVENTORY] | lab fault RUN HOST | lab run RUN COMMAND [ARGS...]"
+}
+
+[[ $# -ge 2 ]] || usage
+action=$1
+run=$2
+shift 2
+[[ $run =~ ^[a-z][a-z0-9-]{0,31}$ ]] || fail "Run ID must be 1–32 lowercase letters, digits or hyphens and start with a letter"
+project="next-infra-lab-$run"
+export NEXT_INFRA_LAB_RUN=$run
+
+compose() {
+  docker compose --env-file /dev/null --project-name "$project" --file "$directory/compose.yaml" "$@"
+}
+
+require_local_docker() {
+  local endpoint
+  endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
+  # DOCKER_CONTEXT takes precedence over DOCKER_HOST when both are set.
+  if [[ -n ${DOCKER_CONTEXT:-} ]]; then
+    endpoint=$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}')
+  fi
+  [[ $endpoint == unix://* ]] || fail "Disposable containers require a local Unix Docker endpoint"
+}
+
+require_owned_project() {
+  local id run_marker resources kind
+  for kind in container network; do
+    if [[ $kind == container ]]; then
+      resources=$(docker container ls -aq --filter "label=com.docker.compose.project=$project")
+    else
+      resources=$(docker network ls -q --filter "label=com.docker.compose.project=$project")
+    fi
+    for id in $resources; do
+      if [[ $kind == container ]]; then
+        run_marker=$(docker container inspect -f "{{index .Config.Labels \"$ownership\"}}" "$id")
+      else
+        run_marker=$(docker network inspect -f "{{index .Labels \"$ownership\"}}" "$id")
+      fi
+      [[ $run_marker == "$run" ]] || fail "Refusing to touch $kind $id without matching run ownership"
+    done
+  done
+}
+
+inventory() {
+  local host id owner
+  printf '[next_infra_lab]\n'
+  for host in "${hosts[@]}"; do
+    id=$(compose ps -q "$host")
+    [[ -n $id ]] || fail "Start $host with lab up $run before configuring it"
+    owner=$(docker container inspect -f "{{index .Config.Labels \"$ownership\"}}" "$id")
+    [[ $owner == "$run" ]] || fail "Refusing to use $host without matching run ownership"
+    printf '%s ansible_host=%s ansible_connection=community.docker.docker ansible_python_interpreter=/usr/local/bin/python next_infra_lab_run=%s\n' "$host" "$id" "$run"
+  done
+}
+
+configure() (
+  local source=${1:-} scratch
+  if [[ -z $source ]]; then
+    require_local_docker
+    require_owned_project
+    scratch=$(mktemp -d)
+    trap 'rm -f -- "$scratch/inventory.ini"; rmdir -- "$scratch"' EXIT
+    source="$scratch/inventory.ini"
+    inventory > "$source"
+  else
+    [[ -f $source ]] || fail "Existing inventory must be a readable file"
+  fi
+  command -v ansible-playbook >/dev/null || fail "Install ansible-core before configuring the lab"
+  local targets
+  targets=$(ansible-inventory -i "$source" --graph next_infra_lab)
+  [[ $(printf '%s\n' "$targets" | wc -l) -gt 1 ]] || fail "Inventory must contain hosts in next_infra_lab"
+  ansible-playbook -i "$source" "$directory/configure.yaml" --extra-vars "expected_lab_run=$run"
+)
+
+case "$action" in
+  up)
+    [[ $# == 0 ]] || usage
+    require_local_docker
+    require_owned_project
+    compose up --detach
+    ;;
+  down)
+    [[ $# == 0 ]] || usage
+    require_local_docker
+    require_owned_project
+    compose down
+    ;;
+  configure)
+    [[ $# -le 1 ]] || usage
+    configure "${1:-}"
+    ;;
+  fault)
+    [[ $# == 1 ]] || usage
+    case "$1" in host1|host2|host3) ;; *) fail "Fault target must be one of host1, host2 or host3" ;; esac
+    require_local_docker
+    require_owned_project
+    id=$(compose ps -q "$1")
+    [[ -n $id ]] || fail "$1 is already stopped or missing"
+    owner=$(docker container inspect -f "{{index .Config.Labels \"$ownership\"}}" "$id")
+    [[ $owner == "$run" ]] || fail "Refusing to stop $1 without matching run ownership"
+    docker container kill "$id" >/dev/null
+    printf 'stopped %s in run %s\n' "$1" "$run"
+    ;;
+  run)
+    [[ $# -gt 0 ]] || usage
+    require_local_docker
+    require_owned_project
+    child=
+    cleanup() {
+      local status=$?
+      trap - EXIT
+      if ! "$directory/lab" down "$run"; then
+        printf 'Cleanup failed. Recover with lab down %s\n' "$run" >&2
+        [[ $status != 0 ]] || status=1
+      fi
+      exit "$status"
+    }
+    interrupt() {
+      if [[ -n $child ]]; then
+        kill -TERM "$child" 2>/dev/null || true
+        wait "$child" || true
+      fi
+      exit "$1"
+    }
+    trap cleanup EXIT
+    trap 'interrupt 130' INT
+    trap 'interrupt 143' TERM
+    "$directory/lab" up "$run" &
+    child=$!
+    wait "$child"
+    child=
+    configure &
+    child=$!
+    wait "$child"
+    child=
+    "$@" &
+    child=$!
+    wait "$child"
+    ;;
+  *)
+    usage
+    ;;
+esac

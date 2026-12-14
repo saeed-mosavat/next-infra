@@ -1,0 +1,26 @@
+{
+  "name": "@next-infra/framework-probes",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": { "node": "26.15.0" },
+  "scripts": {
+    "typecheck": "next typegen && tsc --noEmit",
+    "probe": "node probe/run.mjs",
+    "test": "node --test probe/*.test.mjs"
+  },
+  "dependencies": {
+    "@fortedigital/nextjs-cache-handler": "3.4.0",
+    "@redis/client": "5.12.5",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "redis": "6.4.0",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,6 +1,6 @@
 # Validation and traceability
 
-All rows are unrun. The commands below describe a future harness. On 13 December 2026 this workspace contained no app or manifests. Local Node was 22.23.2, Compose 5.5.1 was installed, the Docker daemon was unreachable, Helm was absent from PATH and kubectl had no current context.
+The [framework probe results](framework-probe-results.md) cover bounded local experiments. The matrix below describes full release gates that still require their own qualification evidence.
 
 ## Cache handler comparison
 

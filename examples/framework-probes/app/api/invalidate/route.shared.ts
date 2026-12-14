@@ -10,6 +10,7 @@ export async function POST(request: Request) {
 
   switch (operation) {
     case 'path': revalidatePath(`/app-isr/${slug}`); break
+    case 'route-path': revalidatePath(`/api/tagged-route-cache/${slug}`); break
     case 'soft-path': revalidatePath('/stream-probe'); break
     case 'max': revalidateTag(price, 'max'); break
     case 'catalog-max': revalidateTag(catalog, 'max'); break

@@ -1,0 +1,33 @@
+# Local cache proof
+
+[Issue #3](https://github.com/saeed-mosavat/next-infra/issues/3) exercises configuration-only cache sharing with the pinned production Next.js fixture. The Compose stack uses one counted origin, one Valkey primary, one HAProxy instance, a native caching control and replicas A, B and C of the same standalone image. C joins after A and B have completed the seed and late writer schedules.
+
+## Run with Docker Compose
+
+From the repository root, start a disposable lab or run the full qualification in a fresh project.
+
+```sh
+examples/local-proof/run.sh up
+examples/local-proof/run.sh test
+examples/local-proof/run.sh down
+```
+
+`up` prints the loopback address for HAProxy. A receives ordinary requests. Set `X-Proof-Replica: b` or `X-Proof-Replica: native` to select the other fixture backend. The fixtures, counted origin and Valkey use an internal Compose network. The interactive command publishes only the gateway's HTTP port to loopback. Telemetry is disabled at build and runtime.
+
+`test` builds the same artifacts, runs the compatibility suite with a clean Valkey namespace, joins C and removes the isolated test project and its fixture image tags. The test writes HTTP and Valkey observations before and after the join, diagnostics, a Compose log, image identity, restart counts and routine build/start measurements under `examples/local-proof/evidence/`. Set `LOCAL_PROOF_OUT` to use a different output directory. Review the [qualification results](../../docs/architecture/local-proof-results.md) for what the run establishes and which support gates remain open.
+
+Use the explicit `PROBE_IMAGES=1` Docker build argument to evaluate the opt-in shared image handler. The main Compose qualification uses native image caching with either native or shared page/data caching. Run the independent three-mode image matrix with pinned Node.js 26.15.0, pnpm 12.4.2 and Valkey 9.2.2 on the host. The fixture shares its `.next` output directory with framework probes, so run host builds sequentially.
+
+```sh
+pnpm install --frozen-lockfile
+VALKEY_SERVER=/absolute/path/to/valkey-server node examples/local-proof/check-images.mjs
+```
+
+Run the standalone hybrid variant with a base path, Pages locales, redirects, rewrites and HTTP 404/500 controls. Install the routing lab browser driver and pass `--browser` to include Pages and App prefetch, navigation and browser history. Set `CHROMIUM` to an existing Chrome or Chromium executable, or install the pinned Playwright browser as shown in the [routing lab](../local-routing/README.md).
+
+```sh
+npm --prefix examples/local-routing/browser ci
+VALKEY_SERVER=/absolute/path/to/valkey-server node examples/local-proof/check-routing-variants.mjs --browser
+```
+
+The standalone fixture image and the [application contract](../../docs/architecture/application-contract.md) define the local build and readiness seams. The experimental cache adapter uses V8 serialization with a versioned envelope, a bounded payload and Valkey scripts that check authoritative tag history before replay. The adapter, test fault controls and replica-selection header are for this lab.

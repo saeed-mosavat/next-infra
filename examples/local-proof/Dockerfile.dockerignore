@@ -1,0 +1,15 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!examples/
+!examples/framework-probes/
+!examples/framework-probes/**
+!examples/local-proof/
+!examples/local-proof/**
+**/node_modules
+**/.next
+**/.env*
+**/*.tsbuildinfo
+**/evidence
+**/.DS_Store

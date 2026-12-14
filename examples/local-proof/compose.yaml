@@ -1,0 +1,102 @@
+name: next-infra-local-proof
+
+x-next: &next
+  init: true
+  environment: &next-env
+    PROBE_ORIGIN: http://origin:9000
+    LOCAL_PROOF_NAMESPACE: local-proof
+  healthcheck:
+    test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/probe-ready').then(r=>process.exit(r.status===204?0:1)).catch(()=>process.exit(1))"]
+    start_period: 2s
+    interval: 1s
+    timeout: 1s
+    retries: 20
+  depends_on:
+    origin:
+      condition: service_healthy
+
+x-build: &build
+  context: ../..
+  dockerfile: examples/local-proof/Dockerfile
+
+services:
+  origin:
+    image: ${COMPOSE_PROJECT_NAME}-workspace
+    build:
+      <<: *build
+      target: workspace
+    command: [node, examples/local-proof/service.mjs]
+    environment:
+      VALKEY_HOST: valkey
+    depends_on:
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:9000/control/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 1s
+      timeout: 1s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    command: [valkey-server, --save, '', --appendonly, 'no', --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    healthcheck:
+      test: [CMD, valkey-cli, ping]
+      interval: 1s
+      timeout: 1s
+      retries: 20
+
+  a:
+    <<: *next
+    image: ${COMPOSE_PROJECT_NAME}-shared
+    build:
+      <<: *build
+      args:
+        PROBE_CANDIDATE: local-proof
+    environment:
+      <<: *next-env
+      REDIS_URL: redis://origin:6381
+
+  b:
+    <<: *next
+    image: ${COMPOSE_PROJECT_NAME}-shared
+    environment:
+      <<: *next-env
+      REDIS_URL: redis://origin:6382
+
+  c:
+    <<: *next
+    image: ${COMPOSE_PROJECT_NAME}-shared
+    profiles: [join]
+    environment:
+      <<: *next-env
+      REDIS_URL: redis://origin:6383
+
+  native:
+    <<: *next
+    image: ${COMPOSE_PROJECT_NAME}-native
+    build:
+      <<: *build
+      args:
+        PROBE_CANDIDATE: native
+
+  gateway:
+    image: haproxy:3.2.14-alpine@sha256:97157230e52aedafff46acf38bc4eee4da1e56d563c4963d51943b2f854fb24c
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      a:
+        condition: service_healthy
+      b:
+        condition: service_healthy
+      native:
+        condition: service_healthy
+
+  checks:
+    image: ${COMPOSE_PROJECT_NAME}-workspace
+    profiles: [checks]
+    entrypoint: [node, examples/local-proof/checks.mjs]
+
+networks:
+  default:
+    internal: true

@@ -1,0 +1,74 @@
+name: next-infra-local-routing
+
+x-release: &release
+  restart: 'no'
+  healthcheck:
+    test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/_routing/manifest.json').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+    interval: 2s
+    timeout: 2s
+    retries: 20
+  environment:
+    NEXT_TELEMETRY_DISABLED: '1'
+    HOSTNAME: 0.0.0.0
+
+x-build: &build
+  context: ../..
+  dockerfile: examples/local-routing/Dockerfile
+
+services:
+  release-a:
+    <<: *release
+    build:
+      <<: *build
+      args: { RELEASE: a, ROUTER_FIXTURE: '${ROUTER_FIXTURE:-hybrid}' }
+    ports: ['127.0.0.1:${ROUTING_A_PORT:-18301}:3000']
+  release-b:
+    <<: *release
+    build:
+      <<: *build
+      args: { RELEASE: b, ROUTER_FIXTURE: '${ROUTER_FIXTURE:-hybrid}' }
+    ports: ['127.0.0.1:${ROUTING_B_PORT:-18302}:3000']
+  release-c:
+    <<: *release
+    build:
+      <<: *build
+      args: { RELEASE: c, ROUTER_FIXTURE: '${ROUTER_FIXTURE:-hybrid}' }
+  release-d:
+    <<: *release
+    build:
+      <<: *build
+      args: { RELEASE: d, ROUTER_FIXTURE: '${ROUTER_FIXTURE:-hybrid}' }
+  control:
+    image: node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
+    command: [node, /lab/control.mjs, run]
+    environment:
+      RETAIN_SECONDS: '${RETAIN_SECONDS:-3600}'
+      ASSET_SECONDS: '${ASSET_SECONDS:-604800}'
+    volumes:
+      - ./control.mjs:/lab/control.mjs:ro
+      - routing:/routing
+    depends_on:
+      release-a: { condition: service_healthy }
+      release-b: { condition: service_healthy }
+      release-c: { condition: service_healthy }
+      release-d: { condition: service_healthy }
+    healthcheck:
+      test: [CMD-SHELL, test -S /routing/control.sock]
+      interval: 1s
+      timeout: 1s
+      retries: 15
+  proxy:
+    image: haproxy:3.2.14-alpine@sha256:97157230e52aedafff46acf38bc4eee4da1e56d563c4963d51943b2f854fb24c
+    user: '0:0'
+    ports:
+      - '127.0.0.1:${ROUTING_PORT:-18300}:8080'
+      - '127.0.0.1:${ROLLING_PORT:-18309}:8081'
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ./route.lua:/lab/route.lua:ro
+      - routing:/routing
+    depends_on:
+      control: { condition: service_healthy }
+
+volumes:
+  routing:

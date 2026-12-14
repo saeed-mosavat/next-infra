@@ -1,0 +1,325 @@
+{
+  "topology": "compose",
+  "versions": {
+    "node": "v26.15.0",
+    "valkey": "9.2.2"
+  },
+  "routine": {
+    "buildSeconds": 7,
+    "startAndReadySeconds": 10
+  },
+  "publications": {
+    "pages": [
+      {
+        "from": "A",
+        "to": "B",
+        "originCalls": 1,
+        "publication": {
+          "kind": "PAGES",
+          "lastModified": 1797242011828,
+          "generation": 0,
+          "cacheControl": {
+            "revalidate": 300,
+            "expire": 31536000
+          }
+        }
+      },
+      {
+        "from": "B",
+        "to": "A",
+        "originCalls": 1,
+        "publication": {
+          "kind": "PAGES",
+          "lastModified": 1797242011857,
+          "generation": 0,
+          "cacheControl": {
+            "revalidate": 300,
+            "expire": 31536000
+          }
+        }
+      }
+    ],
+    "app": [
+      {
+        "from": "A",
+        "to": "B",
+        "originCalls": 1,
+        "publication": {
+          "kind": "APP_PAGE",
+          "lastModified": 1797242011895,
+          "generation": 7,
+          "cacheControl": {
+            "revalidate": 300,
+            "expire": 31536000
+          }
+        },
+        "flight": {
+          "redirect": 307,
+          "status": 200,
+          "mediaType": "text/x-component",
+          "sha256": "44b698cf21f572a0a70c6f49f173d73d4f4e0d70fbed9b17a9a67217f5f0e4f4"
+        }
+      },
+      {
+        "from": "B",
+        "to": "A",
+        "originCalls": 1,
+        "publication": {
+          "kind": "APP_PAGE",
+          "lastModified": 1797242011938,
+          "generation": 10,
+          "cacheControl": {
+            "revalidate": 300,
+            "expire": 31536000
+          }
+        },
+        "flight": {
+          "redirect": 307,
+          "status": 200,
+          "mediaType": "text/x-component",
+          "sha256": "f2b05c58729a2e971c01f050d6f50c5c3d9da4874d32025d2d7492aed886984b"
+        }
+      }
+    ],
+    "route": [
+      {
+        "from": "A",
+        "to": "B",
+        "originCalls": 1,
+        "publication": {
+          "kind": "APP_ROUTE",
+          "lastModified": 1797242011956,
+          "generation": 15,
+          "cacheControl": {
+            "revalidate": 300,
+            "expire": 31536000
+          }
+        }
+      },
+      {
+        "from": "B",
+        "to": "A",
+        "originCalls": 1,
+        "publication": {
+          "kind": "APP_ROUTE",
+          "lastModified": 1797242012009,
+          "generation": 16,
+          "cacheControl": {
+            "revalidate": 300,
+            "expire": 31536000
+          }
+        }
+      }
+    ],
+    "fetch": [
+      {
+        "from": "A",
+        "to": "B",
+        "originCalls": 1,
+        "publication": {
+          "kind": "FETCH",
+          "lastModified": 1797242012066,
+          "generation": 18
+        }
+      },
+      {
+        "from": "B",
+        "to": "A",
+        "originCalls": 1,
+        "publication": {
+          "kind": "FETCH",
+          "lastModified": 1797242012088,
+          "generation": 20
+        }
+      }
+    ]
+  },
+  "verifiedInvalidation": [
+    {
+      "family": "app",
+      "operation": "expire",
+      "httpStatus": 200,
+      "commit": {
+        "operation": "7e4cf9f1-fa49-4b70-9dbe-2a92f1d0f9ef",
+        "generation": 40,
+        "tag": "price:app-expire-qualification",
+        "observedAt": 1797242014623
+      },
+      "observedRevision": 80,
+      "convergedRevision": 80
+    },
+    {
+      "family": "app",
+      "operation": "max",
+      "httpStatus": 200,
+      "commit": {
+        "operation": "7b3b42c8-6a98-4693-9cc9-3219500e1d91",
+        "generation": 44,
+        "tag": "price:app-max-qualification",
+        "observedAt": 1797242014651
+      },
+      "observedRevision": 80,
+      "convergedRevision": 80
+    },
+    {
+      "family": "tagged-route",
+      "operation": "expire",
+      "httpStatus": 200,
+      "commit": {
+        "operation": "9530e6ed-9b50-431c-8add-bc35bc3ecf6c",
+        "generation": 51,
+        "tag": "price:tagged-route-expire-qualification",
+        "observedAt": 1797242014713
+      },
+      "observedRevision": 80,
+      "convergedRevision": 80
+    },
+    {
+      "family": "tagged-route",
+      "operation": "max",
+      "httpStatus": 200,
+      "commit": {
+        "operation": "f9d5756f-554b-4b9f-9143-63db33fe8cd0",
+        "generation": 55,
+        "tag": "price:tagged-route-max-qualification",
+        "observedAt": 1797242014768
+      },
+      "observedRevision": 80,
+      "convergedRevision": 80
+    },
+    {
+      "family": "tagged-route",
+      "operation": "route-path",
+      "httpStatus": 200,
+      "commit": {
+        "operation": "bcdba500-0951-4faf-a23f-a1b69579d54e",
+        "generation": 59,
+        "tag": "_N_T_/api/tagged-route-cache/tagged-route-route-path-qualification",
+        "observedAt": 1797242014829
+      },
+      "observedRevision": 80,
+      "convergedRevision": 80
+    }
+  ],
+  "lostAcknowledgment": {
+    "completedHTTP": 200,
+    "valkeyReceipt": {
+      "operation": "817c8072-aa34-4bff-bfad-febfbcf7a7e5",
+      "generation": 90,
+      "tag": "price:lost-invalidation-ack",
+      "observedAt": 1797242015535
+    },
+    "handlerOutcomes": [
+      "started",
+      "unknown"
+    ],
+    "observedRevision": 80
+  },
+  "sameActionRead": [
+    80
+  ],
+  "lateWrites": {
+    "fetch": {
+      "reader": "C",
+      "afterSuccessfulWriter": 100,
+      "afterErroredWriter": 80
+    },
+    "pages": {
+      "reader": "C",
+      "afterSuccessfulWriter": 100,
+      "afterErroredWriter": 80
+    },
+    "app": {
+      "reader": "C",
+      "afterSuccessfulWriter": 100,
+      "afterErroredWriter": 80
+    },
+    "tagged-route": {
+      "reader": "C",
+      "afterSuccessfulWriter": 100,
+      "afterErroredWriter": 80
+    }
+  },
+  "joiningSeed": {
+    "reader": "C",
+    "revision": 80,
+    "addedOriginCalls": 0
+  },
+  "originBudget": {
+    "configuredPerReplica": 4,
+    "observedPerReplica": {
+      "a": 4,
+      "b": 4
+    },
+    "admitted": 8,
+    "queuedRequests": [
+      {
+        "replica": "a",
+        "status": 503,
+        "ms": 516
+      },
+      {
+        "replica": "b",
+        "status": 503,
+        "ms": 514
+      }
+    ]
+  },
+  "delayedLookup": {
+    "observedMs": 607,
+    "ceilingMs": 1800
+  },
+  "privacy": {
+    "sharedEntriesInspected": 15,
+    "crossSessionMarkers": 0,
+    "privateMarkersInValkey": 0
+  },
+  "proxiedImage": {
+    "direct": {
+      "status": 200,
+      "mediaType": "image/webp",
+      "etag": "3vX7b8ApRtgrHK5GugmJjkiVRQvEXRH47nnbGQFDNiQ",
+      "sha256": "def5fb6fc02946d82b1cae46ba09898e4895450bc45d11f8ee79db1901433624"
+    },
+    "proxy": {
+      "status": 200,
+      "mediaType": "image/webp",
+      "etag": "3vX7b8ApRtgrHK5GugmJjkiVRQvEXRH47nnbGQFDNiQ",
+      "sha256": "def5fb6fc02946d82b1cae46ba09898e4895450bc45d11f8ee79db1901433624"
+    },
+    "sourceCalls": 1
+  },
+  "routingVariants": {
+    "basePath": "/proof",
+    "locales": [
+      {
+        "locale": "en",
+        "html": 200,
+        "clientData": 200,
+        "redirect": 307
+      },
+      {
+        "locale": "sv",
+        "html": 200,
+        "clientData": 200,
+        "redirect": 307
+      }
+    ],
+    "notFound": 404,
+    "renderError": 500,
+    "browser": {
+      "pages": {
+        "prefetch": 200,
+        "mediaType": "application/json; charset=utf-8",
+        "renderedCachedMarker": true,
+        "historyReturnedToLink": true
+      },
+      "app": {
+        "prefetch": 200,
+        "mediaType": "text/x-component",
+        "renderedCachedMarker": true,
+        "historyReturnedToLink": true
+      }
+    }
+  }
+}

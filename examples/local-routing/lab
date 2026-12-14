@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+case "${1:-}" in
+  start) shift; exec docker compose up --build --wait --force-recreate "$@" ;;
+  test) shift; exec node --test --test-concurrency=1 "$@" browser/*.test.mjs ;;
+  control) shift; exec docker compose exec -T control node /lab/control.mjs "$@" ;;
+  stop) shift; exec docker compose down "$@" ;;
+  *) printf '%s\n' 'Usage: examples/local-routing/lab start|test|control|stop' >&2; exit 2 ;;
+esac

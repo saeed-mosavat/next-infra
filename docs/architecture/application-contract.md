@@ -1,6 +1,6 @@
 # Next.js application contract for P0
 
-Accepted scope under [ADR 0019](../adr/0019-application-builds.md). The reference Dockerfile and compatibility suite are planned deliverables.
+Accepted scope under [ADR 0019](../adr/0019-application-builds.md). The [reference Dockerfile](../../examples/local-proof/Dockerfile) builds the pinned framework fixture for the local Compose proof.
 
 ## Build and delivery paths
 

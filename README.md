@@ -2,7 +2,13 @@
 
 An independent, open-source project for running Next.js applications across multiple self-managed servers.
 
-**Planning stage.** This repository contains the design, workspace configuration and acceptance criteria. No deployable packages, tested infrastructure profiles or performance results are available yet.
+**Local proof stage.** The repository contains design decisions and runnable framework and Compose labs. Production qualification is tracked in the validation plan.
+
+## Run the local labs
+
+- [Framework probes](examples/framework-probes/README.md) compare Next.js cache handlers and request signals across builds.
+- [Local cache proof](examples/local-proof/README.md) compares native and shared caching with Valkey, HAProxy and a counted origin.
+- [Local release routing](examples/local-routing/README.md) exercises old tabs through activation, rollback and retirement.
 
 ## What the first release needs to prove
 

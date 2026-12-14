@@ -1,0 +1,10 @@
+services:
+  gateway:
+    ports:
+      - '127.0.0.1::8080'
+    networks:
+      - default
+      - loopback
+
+networks:
+  loopback: {}

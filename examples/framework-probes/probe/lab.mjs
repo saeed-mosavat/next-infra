@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { connect, createServer as tcpServer } from 'node:net'
+import { Transform } from 'node:stream'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { createClient } from 'redis'
 import sharp from 'sharp'
@@ -15,10 +16,10 @@ export async function until(fn, description, ms = 5000) {
   throw new Error(`Timed out waiting for ${description}`)
 }
 
-export async function listen(server) {
+export async function listen(server, { host = '127.0.0.1', port = 0 } = {}) {
   await new Promise((resolve, reject) => {
     server.once('error', reject)
-    server.listen(0, '127.0.0.1', resolve)
+    server.listen(port, host, resolve)
   })
   return server.address().port
 }
@@ -80,38 +81,17 @@ export function barrier() {
   return { promise, release }
 }
 
-export async function fixtureOrigin() {
+export async function fixtureOrigin({ host = '127.0.0.1', port = 0, control } = {}) {
   const image = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#923145' } })
+    .png().toBuffer()
+  const alternateImage = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#316592' } })
     .png().toBuffer()
   const events = []
   const revisions = new Map()
   const holds = new Map()
   let phase = 'build'
-  const server = createServer(async (request, response) => {
-    const url = new URL(request.url, 'http://localhost')
-    const family = url.pathname === '/image' ? 'image' : url.searchParams.get('family')
-    const slug = url.searchParams.get('slug') ?? 'image'
-    const revision = revisions.get(slug) ?? 100
-    const count = events.filter((entry) => entry.phase === phase && entry.family === family && entry.slug === slug).length + 1
-    events.push({ phase, family, slug, revision, count })
-    const hold = holds.get(slug)
-    if (hold) {
-      holds.delete(slug)
-      await hold.promise
-      if (hold.error) {
-        response.writeHead(500).end()
-        return
-      }
-    }
-    if (family === 'image') {
-      response.writeHead(200, { 'Content-Type': 'image/png' }).end(image)
-    } else {
-      response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ revision, count }))
-    }
-  })
-  const port = await listen(server)
-  return {
-    url: `http://127.0.0.1:${port}`,
+  const active = new Set()
+  const origin = {
     events,
     ready() { phase = 'runtime' },
     calls(family, slug) {
@@ -124,10 +104,38 @@ export async function fixtureOrigin() {
       return (error = false) => { hold.error = error; hold.release() }
     },
     async stop() {
-      for (const hold of holds.values()) hold.release()
+      for (const hold of [...holds.values(), ...active]) hold.release()
       await destroyServer(server)
     },
   }
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url, 'http://localhost')
+    if (control?.(request, response, url, origin)) return
+    const family = url.pathname === '/image' ? 'image' : url.searchParams.get('family')
+    const slug = url.searchParams.get('slug') ?? 'image'
+    const revision = revisions.get(slug) ?? 100
+    const count = events.filter((entry) => entry.phase === phase && entry.family === family && entry.slug === slug).length + 1
+    events.push({ phase, family, slug, revision, count })
+    const hold = holds.get(slug)
+    if (hold) {
+      holds.delete(slug)
+      active.add(hold)
+      await hold.promise
+      active.delete(hold)
+      if (hold.error) {
+        response.writeHead(500).end()
+        return
+      }
+    }
+    if (family === 'image') {
+      const variant = slug === 'alternate' || slug.endsWith('-alternate') ? alternateImage : image
+      response.writeHead(200, { 'Content-Type': 'image/png' }).end(variant)
+    } else {
+      response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ revision, count }))
+    }
+  })
+  const boundPort = await listen(server, { host, port })
+  return { ...origin, url: `http://${host}:${boundPort}` }
 }
 
 export async function valkey(binary, cwd) {
@@ -175,19 +183,29 @@ function readCommand(buffer) {
   return { length: offset, name: fields[0].toString().toUpperCase(), key: fields[1]?.toString() }
 }
 
-export async function gate(destination) {
+export async function gate(destination, { destinationHost = '127.0.0.1', ...options } = {}) {
   let dropped = false
   let pausedCommand
+  let lostReply
   const sockets = new Set()
   const server = tcpServer((front) => {
     if (dropped) { front.destroy(); return }
-    const back = connect(destination, '127.0.0.1')
+    const back = connect(destination, destinationHost)
     sockets.add(front)
     front.on('error', () => back.destroy())
     back.on('error', () => front.destroy())
     front.on('close', () => { sockets.delete(front); back.destroy() })
     back.on('close', () => front.destroy())
-    back.pipe(front)
+    let dropResponse = false
+    const responses = new Transform({
+      transform(bytes, encoding, done) {
+        if (dropResponse) {
+          done()
+          front.destroy()
+        } else done(null, bytes)
+      },
+    })
+    back.pipe(responses).pipe(front)
 
     let buffer = Buffer.alloc(0)
     front.on('data', async (data) => {
@@ -202,16 +220,21 @@ export async function gate(destination) {
           pausedCommand.reached = true
           await pausedCommand.promise
         }
+        if (lostReply?.(frame)) {
+          lostReply = undefined
+          dropResponse = true
+        }
         if (!back.destroyed) back.write(bytes)
       }
       front.resume()
     })
   })
-  const port = await listen(server)
+  const port = await listen(server, options)
   return {
-    url: `redis://127.0.0.1:${port}`,
+    url: `redis://${options.host ?? '127.0.0.1'}:${port}`,
     disconnect() { dropped = true; sockets.forEach((socket) => socket.destroy()) },
     restore() { dropped = false },
+    loseReply(test) { lostReply = test },
     pause(test) {
       const hold = { ...barrier(), test, reached: false }
       pausedCommand = hold

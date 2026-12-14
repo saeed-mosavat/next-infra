@@ -17,7 +17,7 @@ test('regression reports inherited findings while promotion blocks them', (t) =>
     write(`npm-audit-${variant}.exit`, 0)
   }
   write('image-vulnerabilities.json', {
-    SchemaVersion: 2, ArtifactType: 'image', Results: [{ Class: 'os-pkgs', Vulnerabilities: [{ Severity: 'CRITICAL' }] }],
+    SchemaVersion: 2, ArtifactType: 'container_image', Results: [{ Class: 'os-pkgs', Vulnerabilities: [{ Severity: 'CRITICAL' }] }],
   })
 
   const run = (mode) => spawnSync(process.execPath, [policy, directory, mode], { encoding: 'utf8' })
@@ -27,7 +27,7 @@ test('regression reports inherited findings while promotion blocks them', (t) =>
   assert.equal(summary.image.critical, 1)
   assert.equal(run('promotion').status, 3)
 
-  write('image-vulnerabilities.json', { SchemaVersion: 2, ArtifactType: 'image', Results: [{ Class: 'os-pkgs' }] })
+  write('image-vulnerabilities.json', { SchemaVersion: 2, ArtifactType: 'container_image', Results: [{ Class: 'os-pkgs' }] })
   assert.equal(run('promotion').status, 0)
 
   write('npm-audit-mjs.json', { auditReportVersion: 2, vulnerabilities: {}, metadata: { vulnerabilities: { high: 1, critical: 0 } } })

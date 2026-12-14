@@ -6,7 +6,7 @@ if (!directory || !['regression', 'promotion'].includes(mode)) throw new Error('
 
 const read = async (file) => JSON.parse(await readFile(join(directory, file), 'utf8'))
 const imageReport = await read('image-vulnerabilities.json')
-if (imageReport.SchemaVersion !== 2 || imageReport.ArtifactType !== 'image'
+if (imageReport.SchemaVersion !== 2 || imageReport.ArtifactType !== 'container_image'
     || !Array.isArray(imageReport.Results) || !imageReport.Results.length) {
   throw new Error('Trivy did not produce an image vulnerability report')
 }

@@ -1,0 +1,13 @@
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+
+/** @type {import('next').NextConfig} */
+const config = {
+  output: 'standalone',
+  cacheHandler: require.resolve('next-infra-qualification-fixture'),
+  cacheMaxMemorySize: 0,
+  experimental: { cpus: 2 },
+}
+
+export default config

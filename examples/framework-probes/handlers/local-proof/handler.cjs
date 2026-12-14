@@ -13,13 +13,14 @@ const namespace = process.env.LOCAL_PROOF_NAMESPACE ?? 'local-proof'
 if (!/^[a-z0-9-]{1,48}$/.test(namespace)) throw new Error('Invalid local proof namespace')
 const prefix = `${namespace}:`
 const release = process.env.PROBE_RELEASE ?? 'release-a'
+const releaseKey = createHash('sha256').update(release).digest('hex')
 const sequence = `${prefix}sequence`
 const epoch = `${prefix}epoch`
 const tagKey = (name) => `${prefix}tag:${name}`
 const keyFor = (kind, key, context) => {
   const scope = context.isFallback ? 'fallback' : 'regular'
   const digest = createHash('sha256').update(`${release}\0${scope}\0${key}`).digest('hex')
-  return `${prefix}entry:${kind}:${digest}`
+  return `${prefix}entry:${kind}:${releaseKey}:${digest}`
 }
 const stats = (eventName, details) => event(eventName, { family: 'local-proof', ...details })
 const client = process.env.REDIS_URL && process.env.NEXT_PHASE !== 'phase-production-build' ? createClient({

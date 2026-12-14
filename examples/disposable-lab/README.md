@@ -15,7 +15,7 @@ ansible-galaxy collection install community.docker:==5.4.1
 
 ## Run locally
 
-From the repository root, choose a fresh run ID. Use one controller shell per run ID. The expected VPS cost is zero. Set a teardown deadline before starting a manual run and record the run ID with the evidence.
+From the repository root, choose a fresh run ID. Use one controller shell per run ID. Startup records the run ID, owned container and network IDs, a zero VPS cost and a teardown deadline in Unix seconds. The default deadline is one hour from startup. Set `NEXT_INFRA_LAB_TEARDOWN_EPOCH` to carry your deadline across repeated startups. Save the startup output with the evidence and perform manual teardown by the recorded deadline.
 
 ```sh
 lab=examples/disposable-lab/lab
@@ -29,7 +29,7 @@ lab=examples/disposable-lab/lab
 
 `up` and `configure` can be repeated. `fault` accepts a single running `host1`, `host2`, or `host3` from the named project. `up` starts the stopped container again. Docker mutations require matching project and run labels. The project creates an internal bridge and publishes no ports.
 
-For a bounded workload, use `lab run RUN COMMAND [ARGS...]`. It creates and configures the lab, runs the command, and tears down the containers and network on completion, failure, INT, or TERM. The command can read `NEXT_INFRA_LAB_RUN`. For a controller crash or forced kill, retry `lab down RUN` from the same Docker context. Check for leftovers with:
+For a bounded workload, use `lab run RUN COMMAND [ARGS...]` with a fresh run ID. The local reservation prevents two managed runs from sharing one ID. It creates and configures the lab, runs the command, and tears down the containers and network on completion, failure, INT, or TERM. The command can read `NEXT_INFRA_LAB_RUN`. For a controller crash or forced kill, retry `lab down RUN` from the same Docker context and pick a fresh ID for the next run. Check for leftovers with:
 
 ```sh
 docker ps -a --filter label=io.next-infra.lab.run=replay-01
@@ -65,4 +65,4 @@ The local fixture exercises the same inventory contract and ownership checks. In
 node --test examples/disposable-lab/lab.test.mjs
 ```
 
-Observed with Docker 29.8.1, Compose v5.5.1, Ansible Core 2.20.4, and community.docker 5.4.1 on macOS ARM64. Three Linux targets configured successfully. The second play had zero changes on each host. An external target was refused. Stopping one owned target left two running, and repeat startup restored the original container IDs. Repeated teardown removed only the selected run. Sending TERM during a managed workload removed all three containers and the internal bridge. These containers share a kernel and storage domain, so use independent Linux servers for HA qualification.
+Observed with Docker 29.8.1, Compose v5.5.1, Ansible Core 2.20.4, and community.docker 5.4.1 on macOS ARM64. Three Linux targets configured successfully. The second play had zero changes on each host. An external target was refused. Stopping one owned target left two running, and repeat startup restored the original container IDs. Repeated teardown removed only the selected run. Sending TERM during a workload that ignored that signal stopped the workload and removed all three containers and the internal bridge. Concurrent managed invocations with the same ID left one running lab and refused the other claim. These containers share a kernel and storage domain, so use independent Linux servers for HA qualification.

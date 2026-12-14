@@ -30,8 +30,13 @@ test("a local run configures three Linux targets and scopes its fault and teardo
   const foreign = run + "-foreign";
   const directory = mkdtempSync(join(tmpdir(), "next-infra-inventory-"));
   try {
-    lab("up", run);
+    const record = lab("up", run);
     const original = containers(run);
+    const deadline = record.match(/teardown_deadline_epoch=(\d+)/)?.[1];
+    assert.match(record, new RegExp("run=" + run + " expected_vps_cost=0"));
+    assert.ok(Number(deadline) > Date.now() / 1000);
+    assert.deepEqual([...record.matchAll(/^container=(\w+)$/gm)].map(match => match[1]).sort(), original);
+    assert.match(record, new RegExp("network=" + networks(run)));
     assert.equal(original.length, 3);
     assert.match(lab("configure", run), /failed=0/);
     const repeat = lab("configure", run);
@@ -77,8 +82,8 @@ test("TERM during a managed workload removes the run resources", { timeout: 180_
   const evidence = mkdtempSync(join(tmpdir(), "next-infra-signal-"));
   const marker = join(evidence, "started");
   const child = spawn("bash", ["./lab", "run", run, process.execPath, "-e",
-    "const child = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']); " +
-    "require('fs').writeFileSync(process.argv[1], String(child.pid)); child.on('exit', () => process.exit())", marker],
+    "process.on('SIGTERM', () => {}); " +
+    "require('fs').writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000)", marker],
   { cwd: directory, stdio: ["ignore", "ignore", "inherit"] });
   const result = once(child, "exit");
   try {
@@ -98,5 +103,38 @@ test("TERM during a managed workload removes the run resources", { timeout: 180_
     await result;
     lab("down", run);
     rmSync(evidence, { recursive: true, force: true });
+  }
+});
+
+
+test("concurrent managed runs cannot both claim an ID", { timeout: 180_000 }, async () => {
+  const run = "claim-" + process.pid;
+  const start = () => {
+    const child = spawn("bash", ["./lab", "run", run, "sleep", "40"],
+      { cwd: directory, stdio: ["ignore", "ignore", "pipe"] });
+    return { child, result: once(child, "exit") };
+  };
+  const contenders = [start(), start()];
+  try {
+    const rejected = await Promise.race([
+      ...contenders.map(({ result }, index) => result.then(outcome => ({ index, outcome }))),
+      delay(25_000, null, { ref: false }),
+    ]);
+    assert.ok(rejected, "one claim was refused while the other was live");
+    assert.deepEqual(rejected.outcome, [1, null]);
+    const winner = contenders[1 - rejected.index];
+    for (let attempt = 0; attempt < 100 && containers(run).length !== 3; attempt++) {
+      await delay(200);
+    }
+    assert.equal(containers(run).length, 3);
+    winner.child.kill("SIGTERM");
+    assert.deepEqual(await winner.result, [143, null]);
+    assert.deepEqual(containers(run), []);
+  } finally {
+    for (const { child, result } of contenders) {
+      if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+      await result;
+    }
+    lab("down", run);
   }
 });

@@ -2,17 +2,18 @@ import { Suspense } from 'react'
 import { cacheLife, cacheTag } from 'next/cache'
 import { connection } from 'next/server'
 import { origin, priceTags, render } from '../../fixture/origin'
+import { lifetime, normalLifetime } from './lifetime'
 
 async function local(slug: string) {
   'use cache'
-  cacheLife({ stale: 0, revalidate: 300, expire: 600 })
+  cacheLife(slug.startsWith('short-') ? lifetime : normalLifetime)
   cacheTag(...priceTags(slug))
   return { ...await origin('default', slug), marker: render('default', slug) }
 }
 
 async function remote(slug: string) {
   'use cache: remote'
-  cacheLife({ stale: 0, revalidate: 300, expire: 600 })
+  cacheLife(slug.startsWith('short-') ? lifetime : normalLifetime)
   cacheTag(...priceTags(slug))
   return { ...await origin('remote', slug), marker: render('remote', slug) }
 }

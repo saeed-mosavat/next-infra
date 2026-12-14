@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { until } from './lab.mjs'
 
 const post = { method: 'POST' }
@@ -311,7 +312,111 @@ async function errors({ replica }) {
   return result
 }
 
-async function plural({ a, b, origin, backend }) {
+const streamPath = (kind, slug) => `/stream-probe?kind=${kind}&slug=${slug}`
+const outcome = (passed) => passed ? 'pass' : 'fail'
+
+async function streamCacheLife(a, b, origin, kind) {
+  const expirySlug = `short-expiry-${kind}`
+  const staleSlug = `short-stale-${kind}`
+  const expiryPath = streamPath(kind, expirySlug)
+  const stalePath = streamPath(kind, staleSlug)
+  const expiry = await warm(a, b, expiryPath, 'stream')
+  const stale = await warm(a, b, stalePath, 'stream')
+  origin.edit(expirySlug)
+  origin.edit(staleSlug)
+  const hold = origin.pause(staleSlug)
+  let staleLookup
+  try {
+    await until(() => Date.now() >= stale.first.completedAt + 1_100, 'cacheLife revalidation boundary')
+    staleLookup = await b.request(stalePath).catch((error) => {
+      if (error.name !== 'TimeoutError') throw error
+      return { error: error.name }
+    })
+    await until(() => origin.calls(kind, staleSlug) >= 2, 'cacheLife refresh origin read')
+  } finally { hold() }
+  const revalidated = await until(async () => {
+    const response = await a.request(stalePath)
+    return response.revision === 80 && response
+  }, 'cacheLife refreshed response')
+  await until(() => Date.now() >= expiry.first.completedAt + 3_100, 'cacheLife expiry boundary')
+  const expiredLookup = await b.request(expiryPath)
+  return { expiry, stale, staleLookup, revalidated, expiredLookup }
+}
+
+async function cacheCommandCounts(backend) {
+  const stats = await backend.client.info('commandstats')
+  if (!stats.includes('# Commandstats')) throw new Error('Missing Valkey command statistics')
+  return Object.fromEntries(['get', 'mget', 'set'].map((command) =>
+    [command, Number(new RegExp('^cmdstat_' + command + ':calls=(\\d+)', 'm').exec(stats)?.[1] ?? 0)]))
+}
+
+async function dynamicAndPrivate(a, b, backend) {
+  const hole = []
+  for (const [server, reader] of [[a, 'reader-a'], [a, 'reader-b'], [b, 'reader-b']]) {
+    const start = server.events.length
+    const response = await server.request('/cache-hole-probe', { headers: { 'x-probe-hole': reader } })
+    if (hole.length === 0) await waitForWrite(a, start, 'stream')
+    hole.push(response)
+  }
+  const privateReads = []
+  const traceStarts = [a.events.length, b.events.length]
+  const before = backend && await cacheCommandCounts(backend)
+  const viewers = ['person-a-11111111-1111-4111-8111-111111111111', 'person-b-22222222-2222-4222-8222-222222222222']
+  for (const [server, viewer] of [[a, viewers[0]], [a, viewers[1]], [b, viewers[1]], [b, undefined]]) {
+    const response = await server.request('/private-stream-probe', {
+      headers: viewer && { Cookie: `viewer=${viewer}` },
+    })
+    privateReads.push({ response, matchesViewer: response.marker === (viewer ? `private-synthetic-proof-${viewer}` : 'anonymous-proof') })
+  }
+
+  // Include work deferred until after the private responses have completed.
+  // Read authoritative Valkey counters independently of the child stdout pipe.
+  if (backend) await sleep(250)
+  const after = backend && await cacheCommandCounts(backend)
+  const privateCacheCommands = before && Object.fromEntries(Object.keys(before).map((command) =>
+    [command, after[command] - before[command]]))
+  const privateSharedCalls = [a, b].flatMap((server, index) => server.events.slice(traceStarts[index]).filter(({ event, family, method }) =>
+    event === 'call' && family === 'plural' && (method === 'get' || method === 'set')))
+  return { hole, privateReads, privateCacheCommands, privateSharedCalls }
+}
+
+async function pendingRejection({ a, b, origin, replica }) {
+  const slug = 'pending-rejection'
+  const path = streamPath('remote', slug)
+  const rejecting = await replica('Reject', { env: { PROBE_REJECT_PENDING: '1' } })
+  let first
+  try {
+    first = await rejecting.request(path)
+    await until(() => rejecting.events.some(({ event, method }) =>
+      event === 'throw' && method === 'set'), 'handler rejection of pending entry')
+  } finally { await rejecting.stop() }
+  const success = await warm(b, a, path, 'stream')
+  return {
+    first, success, originCalls: origin.calls('remote', slug),
+    outcome: rejecting.events.filter(({ event, method }) => event === 'pending-rejected' || method === 'set'),
+  }
+}
+
+const cacheTagKey = (tag) => 'nextjs:use-cache-tag:' + tag
+
+async function observeInvalidation(replica, backend, key, slug, operation) {
+  const backendTimestampBefore = backend && await backend.client.get(key)
+  const response = await expire(replica, slug, operation)
+  const backendTimestampAfter = backend && await backend.client.get(key)
+  return { ...response, backendTimestampBefore, backendTimestampAfter }
+}
+
+function confirmedInvalidation(response) {
+  const timestamp = Number(response.backendTimestampAfter)
+  return response.status === 200 && response.dispatched === true
+    && response.handlerTrace?.some(({ event }) => event === 'return')
+    && !response.handlerTrace.some(({ event }) => event === 'throw')
+    && Number.isSafeInteger(timestamp) && timestamp >= response.dispatchedAt
+    && timestamp > Number(response.backendTimestampBefore)
+}
+
+async function plural(context) {
+  const { a, b, origin, backend } = context
   const result = { hybridPages: await pages(a, b) }
   const rejectedSlug = 'rejected-stream'
   const rejectedPath = `/stream-probe?kind=remote&slug=${rejectedSlug}`
@@ -325,31 +430,99 @@ async function plural({ a, b, origin, backend }) {
   for (const kind of ['default', 'remote']) {
     const slug = `runtime-${kind}`
     const path = `/stream-probe?kind=${kind}&slug=${slug}`
+    const starts = [a.events.length, b.events.length]
     const replay = await warm(a, b, path, 'stream')
+    const sourceCalls = {
+      forward: origin.calls(kind, slug),
+      reverse: origin.calls(kind, `runtime-reverse-${kind}`),
+    }
+    const hashes = [a, b].map((server, index) => server.events.slice(starts[index])
+      .filter(({ event }) => event === 'replayed-stream').map(({ sha256 }) => sha256))
     origin.edit(slug)
-    const dispatched = await expire(b, slug)
+    const dispatched = await observeInvalidation(b, backend, cacheTagKey('price:' + slug), slug)
     const after = await a.request(path)
-    const softPath = await expire(b, slug, 'soft-path')
-    const afterSoftPath = await a.request(path)
+    const softSlug = `soft-${kind}`
+    const softUrl = streamPath(kind, softSlug)
+    const softBefore = await warm(a, b, softUrl, 'stream')
+    origin.edit(softSlug)
+    const softPath = await observeInvalidation(b, backend, cacheTagKey('_N_T_/stream-probe'), softSlug, 'soft-path')
+    const afterSoftPath = await a.request(softUrl)
+    const cacheLife = await streamCacheLife(a, backend ? b : a, origin, kind)
     let metadataLoss
     if (backend) {
       const lossSlug = `history-${kind}`
       const lossPath = `/stream-probe?kind=${kind}&slug=${lossSlug}`
       const first = await warm(a, b, lossPath, 'stream')
       origin.edit(lossSlug)
-      const committed = await expire(b, lossSlug)
-      const removed = await backend.client.del(`nextjs:use-cache-tag:price:${lossSlug}`)
+      const key = cacheTagKey('price:' + lossSlug)
+      const committed = await observeInvalidation(b, backend, key, lossSlug)
+      const removed = await backend.client.del(key)
       metadataLoss = { first, committed, removed, eligible: await a.request(lossPath) }
     }
-    result[kind] = { replay, dispatched, after, softPath, afterSoftPath, metadataLoss }
+    result[kind] = {
+      replay, hashes, sourceCalls, dispatched, after, softBefore, softPath, afterSoftPath, cacheLife, metadataLoss,
+    }
   }
+  const privacy = await dynamicAndPrivate(a, b, backend)
+  const rejectedPending = backend ? await pendingRejection(context) : undefined
   if (backend) {
     b.relay.disconnect()
     try {
       result.updateTagsOffline = await expire(b, 'runtime-remote')
     } finally { b.relay.restore() }
   }
+  result.c06 = { ...privacy, rejectedPending, ...classifyC06(result, privacy, rejectedPending, Boolean(backend)) }
   return result
+}
+
+function complete(response) {
+  return response.status === 200 && Boolean(response.marker)
+}
+
+function fresh(response) {
+  return complete(response) && response.revision === 80
+}
+
+function classifyC06(result, privacy, rejection, shared) {
+  const { hole, privateReads, privateCacheCommands, privateSharedCalls } = privacy
+  const checks = {}
+  for (const kind of ['default', 'remote']) {
+    const { replay, hashes, sourceCalls, dispatched, after, softBefore, softPath, afterSoftPath, cacheLife, metadataLoss } = result[kind]
+    const sharedStream = Object.values(replay).every(complete)
+      && replay.first.marker === replay.sameReplica.marker
+      && replay.first.marker === replay.secondReplica.marker
+      && replay.reverseFirst.marker === replay.reverseSecond.marker
+      && sourceCalls.forward === 1 && sourceCalls.reverse === 1
+      && hashes[0].length > 0 && hashes[0][0] === hashes[1][0]
+    checks[kind] = {
+      streamReplay: shared ? outcome(sharedStream) : 'unsupported',
+      explicitTags: shared ? outcome(confirmedInvalidation(dispatched) && fresh(after)) : 'unsupported',
+      softTags: shared ? outcome(confirmedInvalidation(softPath) && softBefore.first.revision === 100 && fresh(afterSoftPath)) : 'unsupported',
+      cacheLife: outcome(cacheLife.stale.first.revision === 100 && cacheLife.staleLookup.revision === 100
+        && fresh(cacheLife.revalidated) && cacheLife.expiry.secondReplica.revision === 100 && fresh(cacheLife.expiredLookup)),
+      lostTagHistory: shared ? outcome(confirmedInvalidation(metadataLoss.committed) && metadataLoss.removed === 1
+        && fresh(metadataLoss.eligible)) : 'unsupported',
+    }
+  }
+  checks.renderRejection = outcome(!result.renderRejection.failed.marker && complete(result.renderRejection.retry))
+  checks.rejectedPending = rejection ? outcome(rejection.outcome.some(({ event }) => event === 'pending-rejected')
+    && rejection.originCalls === 2 && complete(rejection.success.first)
+    && rejection.success.first.marker === rejection.success.secondReplica.marker) : 'unsupported'
+  checks.dynamicHole = outcome(hole.every(complete) && hole[0].marker === hole[1].marker
+    && (!shared || hole[0].marker === hole[2].marker)
+    && hole[0].hole === 'reader-a' && hole.slice(1).every(({ hole }) => hole === 'reader-b'))
+  checks.privateExclusion = outcome(privateReads.every(({ response, matchesViewer }) => complete(response) && matchesViewer)
+    && privateSharedCalls.length === 0
+    && (!shared || Object.values(privateCacheCommands).every((count) => count === 0)))
+  const { first, sameReplica, secondReplica, json } = result.hybridPages
+  checks.hybridBuild = outcome([first, sameReplica, secondReplica, json].every(complete)
+    && first.marker === sameReplica.marker && secondReplica.marker === json.marker)
+  checks.invalidationReceipt = shared ? outcome(['default', 'remote'].every((kind) =>
+    confirmedInvalidation(result[kind].dispatched) && confirmedInvalidation(result[kind].softPath))) : 'unsupported'
+  checks.invalidationFailure = shared ? outcome((result.updateTagsOffline.status >= 400 || result.updateTagsOffline.dispatched === false)
+    && result.updateTagsOffline.handlerTrace?.some(({ event }) => event === 'throw')) : 'unsupported'
+  const outcomes = Object.values(checks).flatMap((check) => typeof check === 'string' ? [check] : Object.values(check))
+  return { checks, productionSupport: outcomes.every((status) => status === 'pass') ? 'eligible' : 'blocked' }
 }
 
 export async function releases({ a, b, origin }) {

@@ -29,7 +29,7 @@ The production fixture serves a Pages ISR route, an App ISR page, a cached route
 
 ## Cache Components (C06)
 
-The plural suite builds the App and Pages Router fixture with Cache Components enabled. It tests HTTP reads against separate standalone replicas and records the handler results in `c06.checks`. Run the evidence collection first, then the production gate on the reference candidate.
+The plural suite builds the App and Pages Router fixture with Cache Components enabled. It tests HTTP reads against separate standalone replicas and records the handler results in `c06.checks`. For the shared candidate, it checks persisted tag timestamps independently of HTTP responses and compares Valkey command counters around the isolated private requests. Run the evidence collection first, then the production gate on the reference candidate.
 
 ```sh
 pnpm --filter @next-infra/framework-probes probe --suite plural --out /tmp/next-infra-c06

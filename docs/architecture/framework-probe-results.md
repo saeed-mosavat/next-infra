@@ -88,13 +88,14 @@ Observed plural calls included `get(cacheKey, softTags)`, `set(cacheKey, pending
 | Explicit and soft tags | Immediate tag expiry and a separate `revalidatePath('/stream-probe')` trial both changed the observed revision from 100 to 80 for both directives. |
 | `cacheLife` | With revalidate at 1 second and expiry at 3 seconds, B served revision 100 while the origin refresh was paused, then A read 80. The first read after a separate entry expired returned 80. |
 | Rejected pending entry | The injected pending promise rejected and the handler's `set` threw. The first response was HTTP 200, the next replica regenerated and a third reader reused the new value. The origin counted two renders. |
-| Dynamic hole and private exclusion | The public marker matched across requests while the dynamic hole reflected each request header. Four private requests across two replicas returned the expected synthetic viewer or anonymous marker with zero shared entry lookups or writes. |
+| Dynamic hole and private exclusion | The public marker matched across requests while the dynamic hole reflected each request header. Four private requests across two replicas returned the expected synthetic viewer or anonymous marker. Valkey recorded zero additional GET, MGET or SET calls through a 250 ms window after the final response, and the handler logs showed zero shared lookups or writes. |
 | Hybrid router build | Pages runtime HTML matched the same replica's client JSON. The App Router exercised both Cache Components directives in the same standalone build. |
-| Tag history and invalidation receipt | Removing the recorded tag timestamp left revision 100 eligible for both directives. With Valkey disconnected, the handler threw and HTTP still returned 200 with `dispatched: true`. |
+| Healthy invalidation commit | Both directives returned HTTP 200, the handler returned successfully and independent Valkey reads observed the expected explicit and path tag timestamps advance. |
+| Tag history and offline acknowledgement | Removing the recorded tag timestamp left revision 100 eligible for both directives. With Valkey disconnected, the handler threw and HTTP still returned 200 with `dispatched: true`. |
 
 Native reproduced independent stream generation and passed the local dynamic, private and hybrid checks. In the native short-lifetime trial the held stale lookup exceeded the 2.2-second request deadline for each directive, then the next read returned 80. Expired entries regenerated normally. The privacy probe covers direct server requests for synthetic cookies. Client prefetch, browser cache behavior and other providers remain outside this run.
 
-Production support remains blocked. The reference handler's replay and hybrid build results support further experiments, while lost tag history and missing invalidation receipts prevent qualification. `--require-c06` reports the reference result with exit status 1.
+Production support remains blocked. The reference handler's replay and hybrid build results support further experiments, while lost tag history and the successful-looking response to a failed invalidation prevent qualification. `--require-c06` reports the reference result with exit status 1.
 
 ## Two-build requests
 

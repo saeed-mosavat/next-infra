@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { until } from './lab.mjs'
 
 const post = { method: 'POST' }
@@ -342,7 +343,14 @@ async function streamCacheLife(a, b, origin, kind) {
   return { expiry, stale, staleLookup, revalidated, expiredLookup }
 }
 
-async function dynamicAndPrivate(a, b) {
+async function cacheCommandCounts(backend) {
+  const stats = await backend.client.info('commandstats')
+  if (!stats.includes('# Commandstats')) throw new Error('Missing Valkey command statistics')
+  return Object.fromEntries(['get', 'mget', 'set'].map((command) =>
+    [command, Number(new RegExp('^cmdstat_' + command + ':calls=(\\d+)', 'm').exec(stats)?.[1] ?? 0)]))
+}
+
+async function dynamicAndPrivate(a, b, backend) {
   const hole = []
   for (const [server, reader] of [[a, 'reader-a'], [a, 'reader-b'], [b, 'reader-b']]) {
     const start = server.events.length
@@ -351,17 +359,25 @@ async function dynamicAndPrivate(a, b) {
     hole.push(response)
   }
   const privateReads = []
+  const traceStarts = [a.events.length, b.events.length]
+  const before = backend && await cacheCommandCounts(backend)
   const viewers = ['person-a-11111111-1111-4111-8111-111111111111', 'person-b-22222222-2222-4222-8222-222222222222']
   for (const [server, viewer] of [[a, viewers[0]], [a, viewers[1]], [b, viewers[1]], [b, undefined]]) {
-    const start = server.events.length
     const response = await server.request('/private-stream-probe', {
       headers: viewer && { Cookie: `viewer=${viewer}` },
     })
-    const sharedCalls = server.events.slice(start).filter(({ event, family, method }) =>
-      event === 'call' && family === 'plural' && (method === 'get' || method === 'set'))
-    privateReads.push({ response, sharedCalls, matchesViewer: response.marker === (viewer ? `private-synthetic-proof-${viewer}` : 'anonymous-proof') })
+    privateReads.push({ response, matchesViewer: response.marker === (viewer ? `private-synthetic-proof-${viewer}` : 'anonymous-proof') })
   }
-  return { hole, privateReads }
+
+  // Include work deferred until after the private responses have completed.
+  // Read authoritative Valkey counters independently of the child stdout pipe.
+  if (backend) await sleep(250)
+  const after = backend && await cacheCommandCounts(backend)
+  const privateCacheCommands = before && Object.fromEntries(Object.keys(before).map((command) =>
+    [command, after[command] - before[command]]))
+  const privateSharedCalls = [a, b].flatMap((server, index) => server.events.slice(traceStarts[index]).filter(({ event, family, method }) =>
+    event === 'call' && family === 'plural' && (method === 'get' || method === 'set')))
+  return { hole, privateReads, privateCacheCommands, privateSharedCalls }
 }
 
 async function pendingRejection({ a, b, origin, replica }) {
@@ -379,6 +395,24 @@ async function pendingRejection({ a, b, origin, replica }) {
     first, success, originCalls: origin.calls('remote', slug),
     outcome: rejecting.events.filter(({ event, method }) => event === 'pending-rejected' || method === 'set'),
   }
+}
+
+const cacheTagKey = (tag) => 'nextjs:use-cache-tag:' + tag
+
+async function observeInvalidation(replica, backend, key, slug, operation) {
+  const backendTimestampBefore = backend && await backend.client.get(key)
+  const response = await expire(replica, slug, operation)
+  const backendTimestampAfter = backend && await backend.client.get(key)
+  return { ...response, backendTimestampBefore, backendTimestampAfter }
+}
+
+function confirmedInvalidation(response) {
+  const timestamp = Number(response.backendTimestampAfter)
+  return response.status === 200 && response.dispatched === true
+    && response.handlerTrace?.some(({ event }) => event === 'return')
+    && !response.handlerTrace.some(({ event }) => event === 'throw')
+    && Number.isSafeInteger(timestamp) && timestamp >= response.dispatchedAt
+    && timestamp > Number(response.backendTimestampBefore)
 }
 
 async function plural(context) {
@@ -405,13 +439,13 @@ async function plural(context) {
     const hashes = [a, b].map((server, index) => server.events.slice(starts[index])
       .filter(({ event }) => event === 'replayed-stream').map(({ sha256 }) => sha256))
     origin.edit(slug)
-    const dispatched = await expire(b, slug)
+    const dispatched = await observeInvalidation(b, backend, cacheTagKey('price:' + slug), slug)
     const after = await a.request(path)
     const softSlug = `soft-${kind}`
     const softUrl = streamPath(kind, softSlug)
     const softBefore = await warm(a, b, softUrl, 'stream')
     origin.edit(softSlug)
-    const softPath = await expire(b, softSlug, 'soft-path')
+    const softPath = await observeInvalidation(b, backend, cacheTagKey('_N_T_/stream-probe'), softSlug, 'soft-path')
     const afterSoftPath = await a.request(softUrl)
     const cacheLife = await streamCacheLife(a, backend ? b : a, origin, kind)
     let metadataLoss
@@ -420,15 +454,16 @@ async function plural(context) {
       const lossPath = `/stream-probe?kind=${kind}&slug=${lossSlug}`
       const first = await warm(a, b, lossPath, 'stream')
       origin.edit(lossSlug)
-      const committed = await expire(b, lossSlug)
-      const removed = await backend.client.del(`nextjs:use-cache-tag:price:${lossSlug}`)
+      const key = cacheTagKey('price:' + lossSlug)
+      const committed = await observeInvalidation(b, backend, key, lossSlug)
+      const removed = await backend.client.del(key)
       metadataLoss = { first, committed, removed, eligible: await a.request(lossPath) }
     }
     result[kind] = {
       replay, hashes, sourceCalls, dispatched, after, softBefore, softPath, afterSoftPath, cacheLife, metadataLoss,
     }
   }
-  const { hole, privateReads } = await dynamicAndPrivate(a, b)
+  const privacy = await dynamicAndPrivate(a, b, backend)
   const rejectedPending = backend ? await pendingRejection(context) : undefined
   if (backend) {
     b.relay.disconnect()
@@ -436,7 +471,7 @@ async function plural(context) {
       result.updateTagsOffline = await expire(b, 'runtime-remote')
     } finally { b.relay.restore() }
   }
-  result.c06 = { hole, privateReads, rejectedPending, ...classifyC06(result, hole, privateReads, rejectedPending, Boolean(backend)) }
+  result.c06 = { ...privacy, rejectedPending, ...classifyC06(result, privacy, rejectedPending, Boolean(backend)) }
   return result
 }
 
@@ -448,10 +483,11 @@ function fresh(response) {
   return complete(response) && response.revision === 80
 }
 
-function classifyC06(result, hole, privateReads, rejection, shared) {
+function classifyC06(result, privacy, rejection, shared) {
+  const { hole, privateReads, privateCacheCommands, privateSharedCalls } = privacy
   const checks = {}
   for (const kind of ['default', 'remote']) {
-    const { replay, hashes, sourceCalls, after, softBefore, afterSoftPath, cacheLife, metadataLoss } = result[kind]
+    const { replay, hashes, sourceCalls, dispatched, after, softBefore, softPath, afterSoftPath, cacheLife, metadataLoss } = result[kind]
     const sharedStream = Object.values(replay).every(complete)
       && replay.first.marker === replay.sameReplica.marker
       && replay.first.marker === replay.secondReplica.marker
@@ -460,11 +496,12 @@ function classifyC06(result, hole, privateReads, rejection, shared) {
       && hashes[0].length > 0 && hashes[0][0] === hashes[1][0]
     checks[kind] = {
       streamReplay: shared ? outcome(sharedStream) : 'unsupported',
-      explicitTags: shared ? outcome(fresh(after)) : 'unsupported',
-      softTags: shared ? outcome(softBefore.first.revision === 100 && fresh(afterSoftPath)) : 'unsupported',
+      explicitTags: shared ? outcome(confirmedInvalidation(dispatched) && fresh(after)) : 'unsupported',
+      softTags: shared ? outcome(confirmedInvalidation(softPath) && softBefore.first.revision === 100 && fresh(afterSoftPath)) : 'unsupported',
       cacheLife: outcome(cacheLife.stale.first.revision === 100 && cacheLife.staleLookup.revision === 100
         && fresh(cacheLife.revalidated) && cacheLife.expiry.secondReplica.revision === 100 && fresh(cacheLife.expiredLookup)),
-      lostTagHistory: shared ? outcome(metadataLoss.removed === 1 && fresh(metadataLoss.eligible)) : 'unsupported',
+      lostTagHistory: shared ? outcome(confirmedInvalidation(metadataLoss.committed) && metadataLoss.removed === 1
+        && fresh(metadataLoss.eligible)) : 'unsupported',
     }
   }
   checks.renderRejection = outcome(!result.renderRejection.failed.marker && complete(result.renderRejection.retry))
@@ -474,12 +511,15 @@ function classifyC06(result, hole, privateReads, rejection, shared) {
   checks.dynamicHole = outcome(hole.every(complete) && hole[0].marker === hole[1].marker
     && (!shared || hole[0].marker === hole[2].marker)
     && hole[0].hole === 'reader-a' && hole.slice(1).every(({ hole }) => hole === 'reader-b'))
-  checks.privateExclusion = outcome(privateReads.every(({ response, matchesViewer, sharedCalls }) =>
-    complete(response) && matchesViewer && sharedCalls.length === 0))
+  checks.privateExclusion = outcome(privateReads.every(({ response, matchesViewer }) => complete(response) && matchesViewer)
+    && privateSharedCalls.length === 0
+    && (!shared || Object.values(privateCacheCommands).every((count) => count === 0)))
   const { first, sameReplica, secondReplica, json } = result.hybridPages
   checks.hybridBuild = outcome([first, sameReplica, secondReplica, json].every(complete)
     && first.marker === sameReplica.marker && secondReplica.marker === json.marker)
-  checks.invalidationReceipt = shared ? outcome(!result.updateTagsOffline.dispatched
+  checks.invalidationReceipt = shared ? outcome(['default', 'remote'].every((kind) =>
+    confirmedInvalidation(result[kind].dispatched) && confirmedInvalidation(result[kind].softPath))) : 'unsupported'
+  checks.invalidationFailure = shared ? outcome((result.updateTagsOffline.status >= 400 || result.updateTagsOffline.dispatched === false)
     && result.updateTagsOffline.handlerTrace?.some(({ event }) => event === 'throw')) : 'unsupported'
   const outcomes = Object.values(checks).flatMap((check) => typeof check === 'string' ? [check] : Object.values(check))
   return { checks, productionSupport: outcomes.every((status) => status === 'pass') ? 'eligible' : 'blocked' }

@@ -5,6 +5,9 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 target=$(cd "$1" && pwd)
 test -z "$(ls -A "$target")" || { printf 'Evidence directory must be empty\n' >&2; exit 2; }
 
+mode=${QUALIFICATION_MODE:-promotion}
+case "$mode" in regression|promotion) ;; *) printf 'Expected regression or promotion mode\n' >&2; exit 2 ;; esac
+
 registry=next-infra-candidate-registry-$$
 registry_image='registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e'
 transfer='quay.io/skopeo/stable:v1.21.0@sha256:a585e4a3b8a045baa87c7f1b2f940d6d299ebede85ab3f2419d52d2264eefc93'
@@ -28,6 +31,10 @@ trap 'exit 143' TERM
 
 sh "$root/scripts/qualification/pack.sh" "$target"
 if [ "${CANARY:-0}" = 1 ]; then
+  docker run --rm "$node_image" npm view next@canary version > "$target/canary-next-version.txt"
+  NEXT_CANARY_VERSION=$(cat "$target/canary-next-version.txt")
+  test -n "$NEXT_CANARY_VERSION"
+  export NEXT_CANARY_VERSION
   sh "$root/scripts/qualification/adoption.sh" "$target" mjs
   exit
 fi
@@ -38,7 +45,8 @@ docker network create --internal "$registry" >/dev/null
 docker run -d --name "$registry" --network "$registry" --network-alias fixture-registry "$registry_image" >/dev/null
 docker save -o "$staging/source.tar" "$(cat "$target/image-mjs.ref")"
 skopeo() {
-  docker run --rm --network "$registry" --mount "type=bind,src=$staging,dst=/scan" "$transfer" "$@"
+  docker run --rm --user "$(id -u):$(id -g)" --network "$registry" \
+    --mount "type=bind,src=$staging,dst=/scan" "$transfer" "$@"
 }
 verified_registry=fixture-registry:5000
 repository=$verified_registry/qualification
@@ -54,17 +62,19 @@ docker load -i "$staging/image.tar"
 docker run --rm -i --network none "$imported" sha256sum --check - < "$target/assets-mjs.sha256"
 mkdir "$staging/scanner-cache"
 scan() {
-  docker run --rm --mount "type=bind,src=$staging,dst=/scan" "$scanner" \
+  docker run --rm --user "$(id -u):$(id -g)" --mount "type=bind,src=$staging,dst=/scan" "$scanner" \
     image --cache-dir /scan/scanner-cache --input /scan/image.tar "$@"
 }
 scan --format spdx-json > "$target/image-sbom.spdx.json"
-scan_status=0
-scan --no-progress --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --format json > "$target/image-vulnerabilities.json" || scan_status=$?
+scan --no-progress --scanners vuln --severity HIGH,CRITICAL --format json > "$target/image-vulnerabilities.json"
 
+scan_status=0
+node "$root/scripts/qualification/scan-policy.mjs" "$target" "$mode" || scan_status=$?
+case "$scan_status" in 0|3) ;; *) exit "$scan_status" ;; esac
 node "$root/scripts/qualification/candidate.mjs" "$target" "$candidate_version"
 node "$root/scripts/qualification/integrity.mjs" "$target/integrity.json" "$candidate_version"
 if [ "$scan_status" -ne 0 ]; then
-  printf 'Image vulnerability gate failed. Inspect %s/image-vulnerabilities.json\n' "$target" >&2
-  exit "$scan_status"
+  printf 'Vulnerability gate blocked promotion. Inspect %s/scan-summary.json\n' "$target" >&2
+  exit 1
 fi
-printf '\nLocal qualification passed. Publication requires independent approval.\n'
+printf '\nQualification checks finished in %s mode. Publication requires independent approval.\n' "$mode"

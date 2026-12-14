@@ -2,10 +2,10 @@ FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e63
 ENV CI=1 NEXT_TELEMETRY_DISABLED=1
 WORKDIR /fixture
 COPY package.json package-lock.json runtime.tgz refresh-integrity.mjs ./
-ARG CANARY=0
+ARG NEXT_CANARY_VERSION
 RUN node refresh-integrity.mjs && \
-    if [ "$CANARY" = 1 ]; then \
-      npm install --ignore-scripts --no-audit --no-fund --save-exact next@canary; \
+    if [ -n "$NEXT_CANARY_VERSION" ]; then \
+      npm install --ignore-scripts --no-audit --no-fund --save-exact "next@$NEXT_CANARY_VERSION"; \
     else \
       npm ci --ignore-scripts --no-audit --no-fund; \
     fi

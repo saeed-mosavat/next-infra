@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -43,6 +43,8 @@ test("a local run configures three Linux targets and scopes its fault and teardo
     lab("up", foreign);
     const other = containers(foreign);
     assert.equal(other.length, 3);
+    assert.throws(() => lab("run", foreign, "true"), /fresh run ID/);
+    assert.deepEqual(containers(foreign), other);
     assert.throws(() => lab("fault", run, other[0]), /target must be one of/);
     assert.match(lab("fault", run, "host2"), /stopped host2/);
     assert.equal(original.filter(id => command("docker", "inspect", "-f", "{{.State.Running}}", id).trim() === "false").length, 1);
@@ -75,7 +77,8 @@ test("TERM during a managed workload removes the run resources", { timeout: 180_
   const evidence = mkdtempSync(join(tmpdir(), "next-infra-signal-"));
   const marker = join(evidence, "started");
   const child = spawn("bash", ["./lab", "run", run, process.execPath, "-e",
-    "require('fs').writeFileSync(process.argv[1], 'ready'); setInterval(() => {}, 1000)", marker],
+    "const child = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']); " +
+    "require('fs').writeFileSync(process.argv[1], String(child.pid)); child.on('exit', () => process.exit())", marker],
   { cwd: directory, stdio: ["ignore", "ignore", "inherit"] });
   const result = once(child, "exit");
   try {
@@ -84,8 +87,10 @@ test("TERM during a managed workload removes the run resources", { timeout: 180_
     }
     assert.ok(existsSync(marker), "workload started after lab was configured");
     assert.equal(containers(run).length, 3);
+    const workloadPid = Number(readFileSync(marker, "utf8"));
     child.kill("SIGTERM");
     assert.deepEqual(await result, [143, null]);
+    assert.throws(() => process.kill(workloadPid, 0), { code: "ESRCH" });
     assert.deepEqual(containers(run), []);
     assert.equal(networks(run), "");
   } finally {

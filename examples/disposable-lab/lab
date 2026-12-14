@@ -119,6 +119,12 @@ case "$action" in
     [[ $# -gt 0 ]] || usage
     require_local_docker
     require_owned_project
+    existing_containers=$(docker container ls -aq --filter "label=com.docker.compose.project=$project")
+    existing_networks=$(docker network ls -q --filter "label=com.docker.compose.project=$project")
+    [[ -z $existing_containers && -z $existing_networks ]] || fail "Managed runs require a fresh run ID"
+
+    # Put each managed step in a process group so interruption reaches its children.
+    set -m
     child=
     cleanup() {
       local status=$?
@@ -131,7 +137,7 @@ case "$action" in
     }
     interrupt() {
       if [[ -n $child ]]; then
-        kill -TERM "$child" 2>/dev/null || true
+        kill -TERM -- "-$child" 2>/dev/null || true
         wait "$child" || true
       fi
       exit "$1"

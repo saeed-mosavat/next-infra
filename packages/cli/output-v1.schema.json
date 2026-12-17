@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Next Infra CLI v1",
+  "type": "object",
+  "required": ["schemaVersion"],
+  "properties": {
+    "schemaVersion": { "const": 1 }
+  },
+  "oneOf": [
+    {
+      "required": ["command", "result"],
+      "properties": {
+        "command": {
+          "enum": ["", "init", "validate", "config show", "plan", "deploy", "doctor", "status", "releases"]
+        },
+        "result": { "type": "object" }
+      },
+      "not": { "required": ["error"] },
+      "if": { "properties": { "command": { "const": "plan" } } },
+      "then": { "properties": { "result": { "$ref": "#/$defs/plan" } } }
+    },
+    {
+      "required": ["error"],
+      "properties": {
+        "error": {
+          "type": "object",
+          "required": ["code", "message"],
+          "properties": {
+            "code": {
+              "enum": [
+                "INTERNAL_ERROR", "INVALID_ARGUMENTS", "INVALID_CONFIGURATION", "REQUIRED_INPUT_MISSING",
+                "PREREQUISITE_UNAVAILABLE", "PROJECT_OWNERSHIP_CONFLICT", "CREDENTIAL_UNAVAILABLE",
+                "BACKEND_NOT_AVAILABLE", "EXISTING_RELEASE", "PROJECT_LOCKED", "STATE_CHANGED",
+                "DEPLOYMENT_INCOMPLETE", "APPROVAL_REQUIRED", "OUTPUT_UNAVAILABLE"
+              ]
+            },
+            "message": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "not": { "anyOf": [{ "required": ["command"] }, { "required": ["result"] }] }
+    }
+  ],
+  "$defs": {
+    "plan": {
+      "type": "object",
+      "required": [
+        "schemaVersion", "toolkitVersion", "target", "configurationFingerprint", "imageDigest", "imageId",
+        "release", "configuration", "expectedStateRevision", "hasExistingResources", "proposedChanges",
+        "requiredPermissions", "capacity"
+      ],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "toolkitVersion": { "type": "string" },
+        "target": {
+          "type": "object",
+          "required": ["type", "app", "environment", "project"],
+          "properties": {
+            "type": { "const": "compose" },
+            "app": { "type": "string" },
+            "environment": { "type": "string" },
+            "project": { "type": "string" }
+          }
+        },
+        "configurationFingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "imageDigest": { "$ref": "#/$defs/digest" },
+        "imageId": { "$ref": "#/$defs/digest" },
+        "release": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "configuration": { "type": "object" },
+        "expectedStateRevision": { "type": ["string", "null"] },
+        "hasExistingResources": { "type": "boolean" },
+        "proposedChanges": {
+          "type": "array",
+          "items": { "enum": ["install", "blocked-existing-release", "none", "resume-incomplete-install"] }
+        },
+        "requiredPermissions": { "type": "array", "items": { "type": "string" } },
+        "capacity": {
+          "type": "object",
+          "required": ["status"],
+          "properties": { "status": { "const": "unavailable" } }
+        }
+      }
+    },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

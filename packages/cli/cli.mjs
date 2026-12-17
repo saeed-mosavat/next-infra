@@ -125,10 +125,11 @@ async function command(action, options) {
     case 'doctor': return doctor(configuration)
     case 'status': return inspectProject(configuration, options.environment)
     case 'releases': {
-      const { project, application } = inspectProject(configuration, options.environment)
+      const { project, application, cache } = inspectProject(configuration, options.environment)
       const releases = application ? [{
         release: application.release,
-        state: application.health === 'healthy' && application.state === 'running' ? 'active' : 'incomplete',
+        state: application.health === 'healthy' && application.state === 'running' &&
+          cache?.health === 'healthy' && cache.state === 'running' ? 'active' : 'incomplete',
         imageId: application.imageId,
       }] : []
       return { project, releases }

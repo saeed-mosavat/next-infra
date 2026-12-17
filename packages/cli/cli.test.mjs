@@ -220,6 +220,11 @@ storage:
   const after = run(['status', '--environment', 'local'], { env }).data.result.application
   assert.deepEqual(after, before)
   assert.equal(run(['releases', '--environment', 'local'], { env }).data.result.releases[0].state, 'active')
+  docker(['stop', '-t', '1', project + '-valkey-1'])
+  assert.equal(run(['releases', '--environment', 'local'], { env }).data.result.releases[0].state, 'incomplete')
+  const resumed = run(['deploy', '--environment', 'local', '--yes'], { env })
+  assert.equal(resumed.status, 0, resumed.stderr)
+  assert.equal(run(['releases', '--environment', 'local'], { env }).data.result.releases[0].state, 'active')
   const diagnostics = run(['doctor', '--environment', 'local'], { env })
   assert.equal(diagnostics.data.result.measurements.cache.status, 'unavailable')
   assert.ok(diagnostics.data.result.checks.every(({ status }) => status === 'ready'))

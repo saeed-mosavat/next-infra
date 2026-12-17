@@ -46,7 +46,7 @@
     "plan": {
       "type": "object",
       "required": [
-        "schemaVersion", "toolkitVersion", "target", "configurationFingerprint", "imageDigest", "imageId",
+        "schemaVersion", "toolkitVersion", "target", "configurationFingerprint", "imageDigest", "imageId", "valkeyImageId",
         "release", "configuration", "expectedStateRevision", "expectedCache", "hasExistingResources", "proposedChanges",
         "requiredPermissions", "capacity"
       ],
@@ -66,6 +66,7 @@
         "configurationFingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "imageDigest": { "$ref": "#/$defs/digest" },
         "imageId": { "$ref": "#/$defs/digest" },
+        "valkeyImageId": { "$ref": "#/$defs/digest" },
         "release": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
         "configuration": { "type": "object" },
         "expectedStateRevision": { "type": ["string", "null"] },

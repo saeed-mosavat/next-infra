@@ -139,6 +139,7 @@ export function previewDeployment(configuration, environment, toolkitVersion, en
     configurationFingerprint,
     imageDigest,
     imageId,
+    valkeyImageId,
     release,
     configuration,
     expectedStateRevision: current?.revision ?? null,
@@ -253,6 +254,7 @@ export async function deploy(settings, environment, toolkitVersion, approve) {
     const latest = previewDeployment(configuration, environment, toolkitVersion, context)
     if (latest.expectedStateRevision !== plan.expectedStateRevision ||
         latest.proposedChanges[0] !== plan.proposedChanges[0] || latest.imageId !== plan.imageId ||
+        latest.valkeyImageId !== plan.valkeyImageId ||
         latest.hasExistingResources !== plan.hasExistingResources ||
         JSON.stringify(latest.expectedCache) !== JSON.stringify(plan.expectedCache)) {
       throw refused('STATE_CHANGED', 'The local project changed while deployment was being confirmed; rerun the command')
@@ -263,8 +265,10 @@ export async function deploy(settings, environment, toolkitVersion, approve) {
     const result = docker(['compose', '--env-file', '/dev/null', '--project-name', project, '-f', '-', 'up',
       '--detach', '--wait', '--wait-timeout', '45', '--no-recreate', '--pull', 'never'], { ...inputs, endpoint: context, timeout: 60_000 })
     if (result.status !== 0) throw refused('DEPLOYMENT_INCOMPLETE', 'Compose could not make the application healthy; inspect the local project with status')
-    const { app: current, cache } = observed(project, context)
-    if (cache?.health !== 'healthy' || current?.health !== 'healthy' || current.fingerprint !== plan.configurationFingerprint) {
+    const { app: current, cache } = observed(project, context, plan.valkeyImageId)
+    if (cache?.health !== 'healthy' || cache.state !== 'running' ||
+        current?.health !== 'healthy' || current.state !== 'running' ||
+        current.imageId !== plan.imageId || current.fingerprint !== plan.configurationFingerprint) {
       throw refused('DEPLOYMENT_INCOMPLETE', 'The application did not reach the expected healthy state')
     }
     return { outcome: 'healthy', plan, revision: current.revision }

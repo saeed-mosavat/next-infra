@@ -56,10 +56,33 @@ local state = stale and 'stale' or 'hit'
 return {state, redis.call('HGET', KEYS[1], 'body')}
 `
 
-exports.write = `${sequence}${history}
+const snapshot = `
+local function observed()
+  return cjson.encode({redis.call('GET', KEYS[2]) or '0',
+    redis.call('GET', KEYS[3]) or '0',
+    redis.call('HGET', KEYS[1], 'publication') or '0'})
+end
+`
+
+exports.reserve = `${snapshot}
+return redis.call('SET', KEYS[4], observed(), 'NX', 'PX', tonumber(ARGV[1]))
+`
+
+exports.referenced = `
+local body = redis.call('HGET', KEYS[1], 'body') or ''
+local pointer = '2:' .. ARGV[1] .. ':'
+if string.sub(body, 1, #pointer) == pointer then return 1 end
+return redis.call('EXISTS', KEYS[2])
+`
+
+exports.write = `${sequence}${history}${snapshot}
+if string.sub(ARGV[1], 1, 2) == '2:' then
+  if redis.call('GET', KEYS[4]) ~= observed() then return -1 end
+  redis.call('DEL', KEYS[4])
+end
 local generation = tonumber(redis.call('GET', KEYS[2]) or '0')
 local tags = {}
-for index = 4, #KEYS do
+for index = 5, #KEYS do
   local tag = KEYS[index]
   if not read_history(tag) then
     generation = advance()
@@ -69,7 +92,7 @@ for index = 4, #KEYS do
 end
 local epoch = redis.call('GET', KEYS[3]) or '0'
 redis.call('HSET', KEYS[1], 'epoch', epoch, 'generation', generation,
-  'tags', cjson.encode(tags), 'body', ARGV[1])
+  'tags', cjson.encode(tags), 'body', ARGV[1], 'publication', ARGV[3])
 redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
 return generation
 `

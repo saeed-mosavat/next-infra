@@ -9,6 +9,7 @@
     "test": "node --test --test-concurrency=1 probe/*.test.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1189.0",
     "@fortedigital/nextjs-cache-handler": "3.4.0",
     "@redis/client": "5.12.5",
     "next": "16.5.1",

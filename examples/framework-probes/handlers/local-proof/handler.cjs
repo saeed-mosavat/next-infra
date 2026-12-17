@@ -3,15 +3,17 @@ const { deserialize, serialize } = require('node:v8')
 const { setTimeout: sleep } = require('node:timers/promises')
 const { createClient } = require('redis')
 const scripts = require('./storage.cjs')
+const { cacheObjectStore, INLINE_LIMIT, UPLOAD_LEASE_MS, objectReference, parseReference, placement } = require('./object-storage.cjs')
 const { event } = require('../trace.cjs')
 
 const KINDS = new Set(['PAGES', 'APP_PAGE', 'APP_ROUTE', 'FETCH', 'IMAGE'])
-const LIMIT = 2 * 1024 * 1024
-const ENCODED_LIMIT = 2 + 4 * Math.ceil(LIMIT / 3)
+const ENCODED_LIMIT = 2 + 4 * Math.ceil(INLINE_LIMIT / 3)
 const ENTRY_TTL = 24 * 60 * 60
 const namespace = process.env.LOCAL_PROOF_NAMESPACE ?? 'local-proof'
 if (!/^[a-z0-9-]{1,48}$/.test(namespace)) throw new Error('Invalid local proof namespace')
 const prefix = `${namespace}:`
+const objectStore = process.env.NEXT_PHASE !== 'phase-production-build' ? cacheObjectStore(process.env, namespace) : null
+const reservationKey = (entry, token) => `${prefix}upload:${entry.slice(prefix.length)}:${token}`
 const release = process.env.PROBE_RELEASE ?? 'release-a'
 const releaseKey = createHash('sha256').update(release).digest('hex')
 const sequence = `${prefix}sequence`
@@ -72,10 +74,13 @@ function keys(tags) {
   return unique.map(tagKey)
 }
 
-function decode(body, kind) {
+function inlineBytes(body) {
   if (!body?.startsWith('1:')) return null
   const bytes = Buffer.from(body.slice(2), 'base64')
-  if (bytes.length > LIMIT || bytes.toString('base64') !== body.slice(2)) return null
+  return bytes.length <= INLINE_LIMIT && bytes.toString('base64') === body.slice(2) ? bytes : null
+}
+
+function decode(bytes, kind) {
   const entry = deserialize(bytes)
   if (!entry || entry.value?.kind !== kind || !Number.isSafeInteger(entry.lastModified) || entry.lastModified < 1) return null
   const { value } = entry
@@ -98,11 +103,22 @@ module.exports = class LocalProofHandler {
         if (client) stats('read', { kind, outcome: 'unavailable' })
         return null
       }
-      const [state, body] = await client.eval(scripts.read, {
-        keys: [keyFor(kind, key, context), epoch, ...keys([...(context.tags ?? []), ...(context.softTags ?? [])])],
+      const entryKey = keyFor(kind, key, context)
+      const metadata = () => client.eval(scripts.read, {
+        keys: [entryKey, epoch, ...keys([...(context.tags ?? []), ...(context.softTags ?? [])])],
         arguments: [String(ENCODED_LIMIT)],
       })
-      const entry = body ? decode(body, kind) : null
+      let [state, body] = await metadata()
+      let bytes = inlineBytes(body)
+      const reference = parseReference(body)
+      if (reference && objectStore) {
+        bytes = await objectStore.read(entryKey, reference)
+        // The tag state or the cache pointer may have changed during the download.
+        const [current, pointer] = await metadata()
+        if (pointer !== body) return null
+        state = current
+      }
+      const entry = bytes ? decode(bytes, kind) : null
       if (state === 'stale' && kind !== 'FETCH') {
         // The singular return type cannot mark a route stale independently of
         // its persisted lifetime. Use a blocking miss for that experiment.
@@ -121,18 +137,37 @@ module.exports = class LocalProofHandler {
     const kind = value?.kind
     if (!KINDS.has(kind) || !await ready()) return
     const bytes = serialize({ value, lastModified: Date.now(), cacheControl: context.cacheControl })
-    if (bytes.length > LIMIT) {
-      stats('write', { kind, outcome: 'oversized' })
+    const store = placement(kind, bytes.length, Boolean(objectStore))
+    if (store === 'skip') {
+      stats('write', { kind, outcome: 'oversized', bytes: bytes.length })
       return
     }
     const header = value.headers?.['x-next-cache-tags']
     const tags = [...(context.tags ?? []), ...(context.softTags ?? []), ...(value.tags ?? []),
       ...(typeof header === 'string' ? header.split(',').filter(Boolean) : [])]
+    const entry = keyFor(kind, key, context)
+    const token = randomUUID()
+    const reservation = [entry, sequence, epoch, reservationKey(entry, token)]
+    const entryKeys = [...reservation, ...keys(tags)]
+    let body
+    if (store === 'object') {
+      try {
+        const reserved = await client.eval(scripts.reserve, { keys: reservation, arguments: [String(UPLOAD_LEASE_MS)] })
+        if (!reserved) return
+        body = objectReference(token, bytes)
+        if (!await objectStore.write(entry, parseReference(body), bytes)) return
+      } catch (error) {
+        stats('write', { kind, outcome: 'object-unavailable', error: error.name })
+        return
+      }
+    } else {
+      body = `1:${bytes.toString('base64')}`
+    }
     const generation = await client.eval(scripts.write, {
-      keys: [keyFor(kind, key, context), sequence, epoch, ...keys(tags)],
-      arguments: [`1:${bytes.toString('base64')}`, String(ENTRY_TTL)],
+      keys: entryKeys,
+      arguments: [body, String(ENTRY_TTL), token],
     })
-    stats('write', { kind, outcome: 'committed', generation })
+    stats('write', { kind, outcome: generation === -1 ? 'superseded' : 'committed', generation, store, bytes: bytes.length })
   }
 
   async revalidateTag(tags, profile) {
@@ -156,6 +191,18 @@ module.exports = class LocalProofHandler {
       stats('invalidation', { operation, outcome: sent ? 'unknown' : 'failed', error: error.name })
       throw error
     }
+  }
+
+  async collectObjects(grace) {
+    if (!objectStore) return 0
+    if (!await ready()) throw new Error('Cache metadata is unavailable for cleanup')
+    return objectStore.collect((entry, token) => client.eval(scripts.referenced, {
+      keys: [entry, reservationKey(entry, token)], arguments: [token],
+    }), grace)
+  }
+
+  static close() {
+    if (client?.isOpen) client.destroy()
   }
 
   resetRequestCache() {}

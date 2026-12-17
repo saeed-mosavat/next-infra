@@ -42,6 +42,12 @@ test('wizard and handwritten YAML produce identical validated settings', (t) => 
   const handwritten = run(['validate', '--environment', 'local', '--config', 'handwritten.yaml'])
   assert.equal(handwritten.status, 0, handwritten.stderr)
   assert.deepEqual(handwritten.data.result.configuration, generated.data.result.configuration)
+  put('overrides.yaml', 'runtime:\n  backend: valkey\n')
+  const customized = run(['init', '--app', 'sample', '--image', image, '--overrides', 'overrides.yaml',
+    '--config', 'customized.yaml'])
+  assert.equal(customized.status, 0, customized.stderr)
+  const overridden = run(['config', 'show', '--environment', 'local', '--config', 'customized.yaml'])
+  assert.equal(overridden.data.result.sources['storage.roles.runtime.backend'], 'customized.yaml')
   assert.equal(handwritten.data.schemaVersion, 1)
 })
 
@@ -217,4 +223,25 @@ storage:
   const diagnostics = run(['doctor', '--environment', 'local'], { env })
   assert.equal(diagnostics.data.result.measurements.cache.status, 'unavailable')
   assert.ok(diagnostics.data.result.checks.every(({ status }) => status === 'ready'))
+
+  const pin = 'valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a'
+  function createCache(image) {
+    return docker(['create', '--label', 'com.docker.compose.project=' + project,
+      '--label', 'com.docker.compose.service=valkey', '--label', 'io.next-infra.local=' + project, image])
+  }
+  const duplicate = createCache(pin)
+  try {
+    assert.equal(run(['deploy', '--environment', 'local', '--yes'], { env }).data.error.code, 'PROJECT_OWNERSHIP_CONFLICT')
+  } finally {
+    docker(['rm', duplicate])
+  }
+  docker(['rm', '-f', project + '-valkey-1'])
+  const wrongImage = createCache(tag)
+  try {
+    const stale = run(['deploy', '--environment', 'local', '--yes'], { env })
+    assert.equal(stale.data.error.code, 'VALKEY_IMAGE_MISMATCH')
+    assert.equal(docker(['inspect', '--format', '{{.State.Status}}', wrongImage]), 'created')
+  } finally {
+    docker(['rm', wrongImage])
+  }
 })

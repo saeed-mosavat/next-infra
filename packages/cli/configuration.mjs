@@ -141,6 +141,10 @@ function resolveReference(value, field, layers) {
   throw new CliError('REQUIRED_INPUT_MISSING', 3, `Provide the required input for ${field}`)
 }
 
+export function readStorageOverrides(path) {
+  return document(rawFile(path), 'Storage overrides')
+}
+
 export function validateShape(raw) {
   return shape(raw)
 }

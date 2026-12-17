@@ -19,8 +19,14 @@ function refused(code, message) {
   return new CliError(code, 5, message)
 }
 
-function docker(args, options = {}) {
-  return spawnSync('docker', args, { encoding: 'utf8', timeout: 15_000, maxBuffer: 1024 * 1024, ...options })
+function docker(args, { endpoint, env = process.env, ...options } = {}) {
+  if (endpoint) {
+    env = { ...env }
+    delete env.DOCKER_CONTEXT
+    delete env.DOCKER_HOST
+    args = ['--host', endpoint, ...args]
+  }
+  return spawnSync('docker', args, { encoding: 'utf8', timeout: 15_000, maxBuffer: 1024 * 1024, env, ...options })
 }
 
 function required(args, message, options) {
@@ -43,19 +49,27 @@ function projectName(configuration, environment) {
   return `next-infra_${configuration.app}_${environment}`
 }
 
-function observed(project) {
+function observed(project, endpoint, valkeyImageId) {
   const ids = required(['container', 'ls', '-a', '--quiet', '--filter', `label=com.docker.compose.project=${project}`],
-    'Docker Engine is unavailable or the current identity cannot inspect containers')
+    'Docker Engine is unavailable or the current identity cannot inspect containers', { endpoint })
   let app = null
+  let cache = null
   for (const id of ids.split('\n').filter(Boolean)) {
     const raw = required(['container', 'inspect', '--format', '{{json .Config.Labels}}\t{{json .State.Status}}\t{{json .State.Health}}\t{{.Image}}', id],
-      'Compose state changed while inspecting the target; retry')
+      'Compose state changed while inspecting the target; retry', { endpoint })
     const [labels, state, health, imageId] = raw.split('\t')
     const metadata = JSON.parse(labels)
     if (metadata[managedLabel] !== project || !['app', 'valkey'].includes(metadata['com.docker.compose.service'])) {
       throw refused('PROJECT_OWNERSHIP_CONFLICT', 'The Compose project contains resources with unknown ownership')
     }
-    if (metadata['com.docker.compose.service'] !== 'app') continue
+    if (metadata['com.docker.compose.service'] === 'valkey') {
+      if (cache) throw refused('PROJECT_OWNERSHIP_CONFLICT', 'The Compose project has more than one Valkey container')
+      if (valkeyImageId && valkeyImageId !== imageId) {
+        throw refused('VALKEY_IMAGE_MISMATCH', 'The local project uses a different Valkey image and requires a separate infrastructure upgrade')
+      }
+      cache = { revision: id, state: JSON.parse(state), health: JSON.parse(health)?.Status ?? 'unavailable', imageId }
+      continue
+    }
     if (app) throw refused('PROJECT_OWNERSHIP_CONFLICT', 'The Compose project has more than one application container')
     app = {
       revision: id,
@@ -66,7 +80,7 @@ function observed(project) {
       imageId,
     }
   }
-  return app
+  return { app, cache }
 }
 
 function localContext() {
@@ -82,17 +96,17 @@ function localContext() {
   return endpoint
 }
 
-function verifyResourceOwnership(project) {
+function verifyResourceOwnership(project, endpoint) {
   let hasResources = false
   for (const [type, names] of [['volume', ['assets', 'history', 'valkey']], ['network', ['default']]]) {
     const prefix = `${project}_`
     const existing = required([type, 'ls', '--format', '{{.Name}}', '--filter', `name=${prefix}`],
-      'The selected Docker identity cannot inspect project resources')
+      'The selected Docker identity cannot inspect project resources', { endpoint })
     const expected = new Set(names.map((name) => prefix + name))
     for (const name of existing.split('\n').filter((name) => expected.has(name))) {
       hasResources = true
       const labels = required([type, 'inspect', '--format', '{{json .Labels}}', name],
-        'Compose resources changed while inspecting the target; retry')
+        'Compose resources changed while inspecting the target; retry', { endpoint })
       if (JSON.parse(labels)?.[managedLabel] !== project) {
         throw refused('PROJECT_OWNERSHIP_CONFLICT', 'The Compose project has a volume or network with unknown ownership')
       }
@@ -101,19 +115,19 @@ function verifyResourceOwnership(project) {
   return hasResources
 }
 
-function prerequisites(configuration) {
-  required(['compose', 'version'], 'The Docker Compose plugin is required')
-  required(['image', 'inspect', '--format', '{{.Id}}', valkey], 'Pull the pinned Valkey image before deploying')
-  return required(['image', 'inspect', '--format', '{{.Id}}', configuration.image],
-    'Load or pull the immutable application image before deploying')
+function prerequisites(configuration, endpoint) {
+  required(['compose', 'version'], 'The Docker Compose plugin is required', { endpoint })
+  const valkeyImageId = required(['image', 'inspect', '--format', '{{.Id}}', valkey], 'Pull the pinned Valkey image before deploying', { endpoint })
+  const imageId = required(['image', 'inspect', '--format', '{{.Id}}', configuration.image],
+    'Load or pull the immutable application image before deploying', { endpoint })
+  return { imageId, valkeyImageId }
 }
 
-export function previewDeployment(configuration, environment, toolkitVersion) {
+export function previewDeployment(configuration, environment, toolkitVersion, endpoint = localContext()) {
   const project = projectName(configuration, environment)
-  localContext()
-  const current = observed(project)
-  const hasResources = verifyResourceOwnership(project)
-  const imageId = prerequisites(configuration)
+  const { imageId, valkeyImageId } = prerequisites(configuration, endpoint)
+  const { app: current, cache } = observed(project, endpoint, valkeyImageId)
+  const hasResources = verifyResourceOwnership(project, endpoint)
   const configurationFingerprint = fingerprint({ configuration, environment })
   const imageDigest = configuration.image.slice(configuration.image.lastIndexOf('sha256:'))
   const release = imageDigest.slice('sha256:'.length, 'sha256:'.length + 16)
@@ -128,9 +142,11 @@ export function previewDeployment(configuration, environment, toolkitVersion) {
     release,
     configuration,
     expectedStateRevision: current?.revision ?? null,
-    hasExistingResources: Boolean(current || hasResources),
+    expectedCache: cache,
+    hasExistingResources: Boolean(current || cache || hasResources),
     proposedChanges: [!current ? 'install' : !matching ? 'blocked-existing-release'
-      : current.health === 'healthy' && current.state === 'running' ? 'none' : 'resume-incomplete-install'],
+      : current.health === 'healthy' && current.state === 'running' && cache?.health === 'healthy' &&
+        cache.state === 'running' ? 'none' : 'resume-incomplete-install'],
     requiredPermissions: ['inspect local Docker resources', 'manage the selected Compose project'],
     capacity: { status: 'unavailable' },
   }
@@ -212,7 +228,8 @@ function composeInput(plan, values, password) {
 
 export async function deploy(settings, environment, toolkitVersion, approve) {
   const { configuration, runtimeEnvironment } = settings
-  const plan = previewDeployment(configuration, environment, toolkitVersion)
+  const context = localContext()
+  const plan = previewDeployment(configuration, environment, toolkitVersion, context)
   const backends = Object.values(configuration.storage.roles).map(({ backend }) => backend)
   if (backends.some((backend) => backend === 's3' || backend === 'hybrid')) {
     throw refused('BACKEND_NOT_AVAILABLE', 'The local installer requires Valkey and volume-backed release storage')
@@ -223,7 +240,6 @@ export async function deploy(settings, environment, toolkitVersion, approve) {
   if (!await approve(plan)) throw new CliError('APPROVAL_REQUIRED', 6, 'Provide --yes or confirm the local deployment')
 
   const project = plan.target.project
-  const context = localContext()
   const stateRoot = process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state')
   const directory = join(stateRoot, 'next-infra', fingerprint(context), project)
   const lock = join(directory, 'lock')
@@ -234,20 +250,21 @@ export async function deploy(settings, environment, toolkitVersion, approve) {
     throw refused('PROJECT_LOCKED', 'The local project is locked or its private state is unavailable')
   }
   try {
-    const latest = previewDeployment(configuration, environment, toolkitVersion)
+    const latest = previewDeployment(configuration, environment, toolkitVersion, context)
     if (latest.expectedStateRevision !== plan.expectedStateRevision ||
         latest.proposedChanges[0] !== plan.proposedChanges[0] || latest.imageId !== plan.imageId ||
-        latest.hasExistingResources !== plan.hasExistingResources) {
+        latest.hasExistingResources !== plan.hasExistingResources ||
+        JSON.stringify(latest.expectedCache) !== JSON.stringify(plan.expectedCache)) {
       throw refused('STATE_CHANGED', 'The local project changed while deployment was being confirmed; rerun the command')
     }
     if (latest.proposedChanges[0] === 'none') return { outcome: 'unchanged', plan }
     if (!latest.expectedStateRevision) await checkPort(configuration.port)
     const inputs = composeInput(plan, runtimeEnvironment, credential(directory, !latest.hasExistingResources))
     const result = docker(['compose', '--env-file', '/dev/null', '--project-name', project, '-f', '-', 'up',
-      '--detach', '--wait', '--wait-timeout', '45', '--no-recreate', '--pull', 'never'], { ...inputs, timeout: 60_000 })
+      '--detach', '--wait', '--wait-timeout', '45', '--no-recreate', '--pull', 'never'], { ...inputs, endpoint: context, timeout: 60_000 })
     if (result.status !== 0) throw refused('DEPLOYMENT_INCOMPLETE', 'Compose could not make the application healthy; inspect the local project with status')
-    const current = observed(project)
-    if (current?.health !== 'healthy' || current.fingerprint !== plan.configurationFingerprint) {
+    const { app: current, cache } = observed(project, context)
+    if (cache?.health !== 'healthy' || current?.health !== 'healthy' || current.fingerprint !== plan.configurationFingerprint) {
       throw refused('DEPLOYMENT_INCOMPLETE', 'The application did not reach the expected healthy state')
     }
     return { outcome: 'healthy', plan, revision: current.revision }
@@ -267,7 +284,8 @@ export function doctor(configuration) {
 }
 
 export function inspectProject(configuration, environment) {
-  localContext()
+  const endpoint = localContext()
   const project = projectName(configuration, environment)
-  return { project, application: observed(project), measurements: { cache: { status: 'unavailable' } } }
+  const { app: application, cache } = observed(project, endpoint)
+  return { project, application, cache, measurements: { cache: { status: 'unavailable' } } }
 }

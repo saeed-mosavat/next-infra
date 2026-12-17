@@ -4,12 +4,12 @@ import { linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { stringify } from 'yaml'
-import { assertEnvironment, readConfiguration, validateShape } from './configuration.mjs'
+import { assertEnvironment, readConfiguration, readStorageOverrides, validateShape } from './configuration.mjs'
 import { deploy, doctor, inspectProject, previewDeployment } from './compose.mjs'
 import { CliError, usage } from './errors.mjs'
 
 const toolkitVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url))).version
-const help = `next-infra init [--app NAME --image DIGEST --profile PROFILE --port PORT]
+const help = `next-infra init [--app NAME --image DIGEST --profile PROFILE --port PORT] [--overrides FILE]
 next-infra validate | config show | plan [--out FILE] | deploy [--yes]
 next-infra doctor | status | releases
 
@@ -26,7 +26,7 @@ function argumentsForCommand() {
         json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
         config: { type: 'string' }, environment: { type: 'string' },
         out: { type: 'string' }, yes: { type: 'boolean' },
-        app: { type: 'string' }, image: { type: 'string' }, profile: { type: 'string' }, port: { type: 'string' },
+        app: { type: 'string' }, image: { type: 'string' }, profile: { type: 'string' }, port: { type: 'string' }, overrides: { type: 'string' },
       },
     })
   } catch {
@@ -84,6 +84,9 @@ async function setup(file, options) {
         setting, '${NEXT_INFRA_S3_' + role.toUpperCase() + '_' + setting.toUpperCase() + '}',
       ])),
     ]))
+  }
+  if (options.overrides) {
+    config.storage.overrides = readStorageOverrides(resolve(options.overrides))
   }
   validateShape(config)
   // Omit defaults so a handwritten equivalent has the same source and plan.

@@ -31,7 +31,7 @@
                 "INTERNAL_ERROR", "INVALID_ARGUMENTS", "INVALID_CONFIGURATION", "REQUIRED_INPUT_MISSING",
                 "PREREQUISITE_UNAVAILABLE", "PROJECT_OWNERSHIP_CONFLICT", "CREDENTIAL_UNAVAILABLE",
                 "BACKEND_NOT_AVAILABLE", "EXISTING_RELEASE", "PROJECT_LOCKED", "STATE_CHANGED",
-                "DEPLOYMENT_INCOMPLETE", "APPROVAL_REQUIRED", "OUTPUT_UNAVAILABLE"
+                "DEPLOYMENT_INCOMPLETE", "VALKEY_IMAGE_MISMATCH", "APPROVAL_REQUIRED", "OUTPUT_UNAVAILABLE"
               ]
             },
             "message": { "type": "string" }
@@ -47,7 +47,7 @@
       "type": "object",
       "required": [
         "schemaVersion", "toolkitVersion", "target", "configurationFingerprint", "imageDigest", "imageId",
-        "release", "configuration", "expectedStateRevision", "hasExistingResources", "proposedChanges",
+        "release", "configuration", "expectedStateRevision", "expectedCache", "hasExistingResources", "proposedChanges",
         "requiredPermissions", "capacity"
       ],
       "properties": {
@@ -69,6 +69,7 @@
         "release": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
         "configuration": { "type": "object" },
         "expectedStateRevision": { "type": ["string", "null"] },
+        "expectedCache": { "type": ["object", "null"] },
         "hasExistingResources": { "type": "boolean" },
         "proposedChanges": {
           "type": "array",

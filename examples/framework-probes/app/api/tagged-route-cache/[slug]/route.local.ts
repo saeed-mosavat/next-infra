@@ -6,5 +6,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   const { slug } = await params
   const marker = render('tagged-route', slug)
   const sample = await origin('tagged-route', slug, { next: { tags: priceTags(slug), revalidate: 300 } })
-  return Response.json({ marker, ...sample })
+  const payload = slug.startsWith('hybrid-') ? 'x'.repeat(96 * 1024) : undefined
+  return Response.json({ marker, ...sample, payload })
 }

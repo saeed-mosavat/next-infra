@@ -113,6 +113,7 @@ module.exports = class LocalProofHandler {
       const reference = parseReference(body)
       if (reference && objectStore) {
         bytes = await objectStore.read(entryKey, reference)
+        if (!await ready()) return null
         // The tag state or the cache pointer may have changed during the download.
         const [current, pointer] = await metadata()
         if (pointer !== body) return null
@@ -155,7 +156,7 @@ module.exports = class LocalProofHandler {
         const reserved = await client.eval(scripts.reserve, { keys: reservation, arguments: [String(UPLOAD_LEASE_MS)] })
         if (!reserved) return
         body = objectReference(token, bytes)
-        if (!await objectStore.write(entry, parseReference(body), bytes)) return
+        if (!await objectStore.write(entry, parseReference(body), bytes) || !await ready()) return
       } catch (error) {
         stats('write', { kind, outcome: 'object-unavailable', error: error.name })
         return

@@ -144,8 +144,10 @@ for (const kind of ['valkey', 'redis']) {
     download.resume()
     assert.equal(await reading, null)
 
-    const preview = await replica(t, { ...main, LOCAL_PROOF_NAMESPACE: 'catalog-preview' })
-    const otherApp = await replica(t, { ...main, LOCAL_PROOF_NAMESPACE: 'billing-main' })
+    const previewRole = await primary('runtime-preview')
+    const billingRole = await primary('runtime-billing')
+    const preview = await replica(t, { ...main, ...previewRole.env, LOCAL_PROOF_NAMESPACE: 'catalog-preview' })
+    const otherApp = await replica(t, { ...main, ...billingRole.env, LOCAL_PROOF_NAMESPACE: 'billing-main' })
     const retained = await replica(t, { ...main, PROBE_RELEASE: 'release-retained' })
     for (const worker of [preview, otherApp, retained]) await worker('set', 'isolation', stale, context)
     await a('set', 'isolation', fresh, context)
@@ -154,6 +156,12 @@ for (const kind of ['valkey', 'redis']) {
     for (const worker of [a, retained]) assert.equal(await worker('get', 'isolation', context), null)
     for (const worker of [preview, otherApp]) assert.deepEqual((await worker('get', 'isolation', context)).value, stale)
 
+    for (const role of [previewRole, billingRole]) {
+      const [object] = (await list(role)).Contents
+      await assert.rejects(cache.client.send(new s3.GetObjectCommand({ Bucket: role.bucket, Key: object.Key })), denied)
+      await assert.rejects(cache.client.send(new s3.PutObjectCommand({ Bucket: role.bucket, Key: object.Key, Body: 'deny' })), denied)
+      await assert.rejects(list({ ...role, bucket: cache.bucket }), denied)
+    }
     for (const role of [assets, manifests]) {
       await put(role, 'fixture', 'keep')
       const head = await role.client.send(new s3.HeadObjectCommand({ Bucket: role.bucket, Key: 'fixture' }))

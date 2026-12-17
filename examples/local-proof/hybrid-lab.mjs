@@ -2,7 +2,7 @@ import { execFileSync, fork } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer, request } from 'node:http'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { barrier, destroyServer, listen, until } from '../framework-probes/probe/lab.mjs'
@@ -149,4 +149,15 @@ export async function objectRelay(test, endpoint) {
       }
     },
   }
+}
+
+export async function proofGateway(test, work, ports) {
+  const config = await readFile(new URL('./haproxy.cfg', import.meta.url), 'utf8')
+  const path = join(work, 'haproxy.cfg')
+  await writeFile(path, config.replaceAll(/server (a|b|native) (?:a|b|native):3000/g,
+    (_, name) => `server ${name} host.docker.internal:${ports[name]}`))
+  const { address } = container(test, 8080, '--add-host', 'host.docker.internal:host-gateway',
+    '--mount', `type=bind,source=${path},destination=/usr/local/etc/haproxy/haproxy.cfg,readonly`,
+    'haproxy:3.2.14-alpine@sha256:97157230e52aedafff46acf38bc4eee4da1e56d563c4963d51943b2f854fb24c')
+  return `http://${address}`
 }

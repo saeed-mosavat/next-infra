@@ -43,3 +43,22 @@ examples/local-proof/check-release-lifecycle.sh
 The lab starts two replicas of each standalone release and an unrelated environment on a private network. It switches active and retained routing through HAProxy, checks same-release reuse, invalidates the two release caches from each retained pool in turn, and verifies that the same image path returns the correct bytes after activation and rollback. A background worker processes retirement after a three-second lab grace interval. The test removes its first command container before the worker runs and starts a fresh container to verify cleanup and rollback.
 
 The runner writes observations, image IDs, replica IDs and the Compose log to `examples/local-proof/evidence/`. Set `LOCAL_PROOF_OUT` to collect them elsewhere. See the [D03 results and limitations](../../docs/architecture/release-cache-results.md).
+
+## Hybrid runtime cache trial
+
+Run the pinned Garage, Valkey and Redis tests from the repository root. Read the observed scope and timings in the [C13 results](../../docs/architecture/hybrid-cache-results.md).
+
+```sh
+pnpm install --frozen-lockfile
+node --test --test-concurrency=1 examples/local-proof/hybrid.test.mjs examples/local-proof/hybrid-http.test.mjs
+```
+
+For Valkey-only mode set `REDIS_URL` and leave `LOCAL_PROOF_S3_URL` unset. To enable hybrid mode, set `LOCAL_PROOF_S3_URL`, `LOCAL_PROOF_S3_BUCKET`, `LOCAL_PROOF_S3_ACCESS_KEY_ID` and `LOCAL_PROOF_S3_SECRET_ACCESS_KEY` on each replica using operator-supplied runtime cache credentials. Set `LOCAL_PROOF_S3_REGION` when the endpoint uses a region other than `garage`. Temporary credentials can supply `LOCAL_PROOF_S3_SESSION_TOKEN`. Use a trusted HTTPS endpoint outside the disposable lab. Use a distinct `LOCAL_PROOF_NAMESPACE` for each application and environment.
+
+Use separate buckets and credentials for runtime cache, assets and manifests. The maintenance credential needs list and delete access to the runtime bucket only. With the target runtime settings and explicit namespace in the environment, run:
+
+```sh
+node examples/local-proof/collect-cache-objects.mjs
+```
+
+The command reports the number of unreferenced objects older than one hour that it deletes. Metadata must be reachable for cleanup. The Redis entry TTL and the upload lease are independent of this grace period.

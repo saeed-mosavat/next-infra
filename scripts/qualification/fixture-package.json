@@ -6,6 +6,7 @@
   "main": "local-proof/handler.cjs",
   "files": ["local-proof", "trace.cjs", "LICENSE", "NOTICE"],
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1189.0",
     "redis": "6.4.0"
   }
 }

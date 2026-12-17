@@ -1,0 +1,11 @@
+{
+  "name": "next-infra-qualification-fixture",
+  "version": "0.0.0-qualification.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "main": "local-proof/handler.cjs",
+  "files": ["local-proof", "trace.cjs", "LICENSE", "NOTICE"],
+  "dependencies": {
+    "redis": "6.4.0"
+  }
+}

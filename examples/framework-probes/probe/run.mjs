@@ -52,6 +52,7 @@ async function start(output, replica, env) {
     return {
       replica, path, status: response.status, ms: Math.round(performance.now() - started),
       dispatchedAt, completedAt: Date.now(),
+      hole: attr('hole'),
       marker: value?.marker ?? attr('marker'),
       revision: value?.revision ?? (Number(attr('revision')) || undefined),
       count: value?.count ?? (Number(attr('count')) || undefined),
@@ -161,7 +162,9 @@ async function main() {
     candidate: { type: 'string', default: 'all' },
     suite: { type: 'string', default: 'singular' },
     out: { type: 'string', default: 'evidence' },
+    'require-c06': { type: 'boolean' },
   } })
+  if (values['require-c06'] && values.suite !== 'plural') throw new Error('--require-c06 requires --suite plural')
   const selected = values.candidate === 'all' ? candidates : [values.candidate]
   const found = resolve(values.out)
   await mkdir(found, { recursive: true })
@@ -171,6 +174,10 @@ async function main() {
     const path = join(found, name + '.json')
     await writeFile(path, JSON.stringify(report, null, 2) + '\n')
     console.log(path)
+    if (values['require-c06'] && report.c06?.productionSupport !== 'eligible') {
+      console.error(`${candidate}: C06 production support is blocked`)
+      process.exitCode = 1
+    }
   }
 }
 

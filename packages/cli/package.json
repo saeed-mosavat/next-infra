@@ -1,0 +1,16 @@
+{
+  "name": "@next-infra/cli-local-fixture",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "next-infra": "cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test cli.test.mjs"
+  },
+  "dependencies": {
+    "yaml": "2.9.0"
+  }
+}

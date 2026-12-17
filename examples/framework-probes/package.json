@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "next typegen && tsc --noEmit",
     "probe": "node probe/run.mjs",
-    "test": "node --test probe/*.test.mjs"
+    "test": "node --test --test-concurrency=1 probe/*.test.mjs"
   },
   "dependencies": {
     "@fortedigital/nextjs-cache-handler": "3.4.0",

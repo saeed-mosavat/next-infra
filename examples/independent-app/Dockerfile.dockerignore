@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!runtime.tgz
+!refresh-integrity.mjs
+!tsconfig.json
+!config.template
+!app/
+!app/**
+app/**/.env*

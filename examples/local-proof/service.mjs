@@ -44,8 +44,11 @@ const origin = await fixtureOrigin({ host: '0.0.0.0', port: 9000, control(reques
     }
     send(200, { action })
   } else if (request.method === 'POST' && /^[a-z0-9-]{1,100}$/.test(slug ?? '')) {
-    if (operation === 'edit') fixture.edit(slug)
-    else if (operation === 'hold' && !holds.has(slug)) holds.set(slug, fixture.pause(slug))
+    if (operation === 'edit') {
+      const revision = Number(url.searchParams.get('revision') ?? '80')
+      if (!Number.isSafeInteger(revision) || revision < 1) { send(400, { error: 'invalid revision' }); return true }
+      fixture.edit(slug, revision)
+    } else if (operation === 'hold' && !holds.has(slug)) holds.set(slug, fixture.pause(slug))
     else if (operation === 'release' && holds.has(slug)) {
       holds.get(slug)(url.searchParams.get('error') === 'true')
       holds.delete(slug)

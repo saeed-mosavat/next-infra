@@ -1,0 +1,61 @@
+name: Standalone adoption and candidate integrity
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+  schedule:
+    - cron: '21 4 * * 2'
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      QUALIFICATION_MODE: ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) && 'promotion' || 'regression' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check frozen workspace dependencies and types
+        run: |
+          docker build --target workspace -t next-infra-qualification-workspace -f examples/local-proof/Dockerfile .
+          docker run --rm next-infra-qualification-workspace pnpm --filter @next-infra/framework-probes typecheck
+      - name: Test the candidate integrity gate
+        run: node --test scripts/qualification/*.test.mjs
+      - name: Exercise standalone production fixtures and verify candidate evidence
+        run: |
+          mkdir candidate-evidence
+          sh scripts/qualification/candidate.sh candidate-evidence
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: qualification-evidence
+          path: candidate-evidence/
+          if-no-files-found: ignore
+
+  canary:
+    if: github.event_name == 'schedule'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Exercise current Next.js canary
+        run: |
+          mkdir canary-evidence
+          CANARY=1 sh scripts/qualification/candidate.sh canary-evidence
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: canary-evidence
+          path: canary-evidence/
+          if-no-files-found: warn

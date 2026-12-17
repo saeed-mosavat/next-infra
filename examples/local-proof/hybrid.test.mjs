@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { serialize } from 'node:v8'
-import { until } from '../framework-probes/probe/lab.mjs'
+import { gate, until } from '../framework-probes/probe/lab.mjs'
 import { backend, garage, objectRelay, replica, s3 } from './hybrid-lab.mjs'
 
 const boundaries = { PAGES: 128 << 10, APP_PAGE: 128 << 10, APP_ROUTE: 64 << 10, FETCH: 64 << 10, IMAGE: 256 << 10 }
@@ -143,6 +143,24 @@ for (const kind of ['valkey', 'redis']) {
     await b('revalidateTag', 'catalog')
     download.resume()
     assert.equal(await reading, null)
+
+    const metadataRelay = await gate(Number(new URL(database.url).port))
+    t.after(metadataRelay.stop)
+    const reconnectScope = 'catalog-reconnect'
+    const reconnect = await replica(t, { ...shared, REDIS_URL: metadataRelay.url, LOCAL_PROOF_NAMESPACE: reconnectScope })
+    await reconnect('set', 'reconnect', fresh, noTags)
+    const clientIds = async () => (await database.client.sendCommand(['CLIENT', 'LIST'])).match(/\bid=\d+/g)
+    const connected = await clientIds()
+    const crossing = relay.hold('GET')
+    const spanningRead = reconnect('get', 'reconnect', noTags)
+    try {
+      await crossing.reached()
+      metadataRelay.disconnect()
+      metadataRelay.restore()
+      await until(async () => (await clientIds()).some((id) => !connected.includes(id)), 'metadata client reconnect', 600)
+    } finally { crossing.resume() }
+    assert.equal(await spanningRead, null)
+    assert.equal(await database.client.get(`${reconnectScope}:epoch`), '1')
 
     const previewRole = await primary('runtime-preview')
     const billingRole = await primary('runtime-billing')

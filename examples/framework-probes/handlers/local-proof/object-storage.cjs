@@ -35,7 +35,10 @@ function parseReference(value) {
 function cacheObjectStore(env, namespace) {
   const endpoint = env.LOCAL_PROOF_S3_URL
   if (!endpoint) return null
-  const url = new URL(endpoint)
+  let url
+  try { url = new URL(endpoint) } catch {
+    throw new Error('Invalid runtime cache object storage configuration')
+  }
   const bucket = env.LOCAL_PROOF_S3_BUCKET
   const accessKeyId = env.LOCAL_PROOF_S3_ACCESS_KEY_ID
   const secretAccessKey = env.LOCAL_PROOF_S3_SECRET_ACCESS_KEY
